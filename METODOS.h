@@ -1,3 +1,10 @@
+/*==================================================*/
+/*  Informações sobre o desenvolvedor & assinatura  */
+/*   Carlos Luan Silva Pereira - Eng. Mecatrônica   */
+/*       Estudante da Universidade de Brasília      */
+/*           Brasília - DF - 28/11/2026             */
+/*==================================================*/
+
 #ifndef METODOS_H
 #define METODOS_H
 
