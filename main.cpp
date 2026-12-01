@@ -5,6 +5,7 @@
 /*           Brasília - DF - 19/11/2026             */
 /*==================================================*/
 
+#include <windows.h>
 #include <cstdint>
 #include <iostream>
 #include <string>
@@ -15,6 +16,8 @@
 #include "METODOS.h"
 
 int main(int argc, char* argv[]) {
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
     // 1. Entrada do caminho do .class (via argumento no terminal ou digitado)
     std::string class_route;
     if (argc >= 2) {
@@ -45,13 +48,13 @@ int main(int argc, char* argv[]) {
 
 
 
-    std::cout << "\n-----------------------------------\n";
+    /*std::cout << "\n-----------------------------------\n";
     for(int sd = 0;sd < classe.constant_pool.size(); sd++){
         std::cout << "CP[" << sd << "] = 0x"
                   << std::hex << static_cast<int>(classe.constant_pool[sd].tag) << std::dec << "\n";
     }
     std::cout << "\0";
-    std::cout << "\n-----------------------------------\n";
+    std::cout << "\n-----------------------------------\n";*/
 
 
 
@@ -84,12 +87,12 @@ int main(int argc, char* argv[]) {
     const auto& bytecode_map = get_instruction<VMContext>();
 
 
-    std::cout << "\n-----------------------------------\n";
+    /*std::cout << "\n-----------------------------------\n";
     for(int sd = 0;sd < frame_metodo.code.size(); sd++){
         std::cout << "SD[" << sd << "] = 0x"
                   << std::hex << static_cast<int>(frame_metodo.code[sd]) << std::dec << "\n";
     }
-    std::cout << "\n-----------------------------------\n";
+    std::cout << "\n-----------------------------------\n";*/
 
 
     // 6. Ciclo Fetch -> Decode -> Execute
