@@ -10,6 +10,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <iomanip>
 
 #include "CARREGADOR.h"
 #include "LIGADOR.h"
@@ -17,24 +18,29 @@
 #include "BYTECODE.h"
 
 namespace {
-
 void executar_frame(VMContext& ctx) {
     const auto& tabela_opcodes = get_instruction<VMContext>();
-
+    
     while (ctx.pc < ctx.code.size() && !ctx.erro_execucao) {
         uint8_t opcode = ctx.code[ctx.pc++];
+        
+        // Print do PC (antes do incremento) e do Opcode em hexadecimal
+        std::cout << "PC: " << std::dec << std::setw(4) << std::setfill('0') << (ctx.pc - 1)
+                  << " | Opcode: 0x" << std::hex << std::uppercase << std::setw(2) << std::setfill('0') 
+                  << static_cast<int>(opcode) << std::dec << "\n";
+
         auto it = tabela_opcodes.find(opcode);
         if (it == tabela_opcodes.end()) {
-            std::cerr << "Erro: Opcode desconhecido 0x" << std::hex
-                      << static_cast<int>(opcode) << std::dec
+            std::cerr << "Erro: Opcode desconhecido 0x" << std::hex 
+                      << static_cast<int>(opcode) << std::dec 
                       << " no PC=" << (ctx.pc - 1) << "\n";
             ctx.erro_execucao = true;
             break;
         }
+        
         it->second(ctx);
     }
 }
-
 } // namespace
 
 int main(int argc, char* argv[]) {
