@@ -145,27 +145,27 @@ inline void ldc_resolver_1slot(Context& ctx, uint16_t cp_index, const char* mnem
         }
         case 7: { // CONSTANT_Class (ex.: MinhaClasse.class) -> index1 aponta para CONSTANT_Utf8
             std::string nome_classe = resolver_cp_string(cp, entry.index1);
-            std::cout << "[" << mnemonico << " #" << cp_index << "] Class: " << nome_classe << "\n";
+            //std::cout << "[" << mnemonico << " #" << cp_index << "] Class: " << nome_classe << "\n";
             ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
         case 8: { // CONSTANT_String -> index1 aponta para CONSTANT_Utf8
             std::string texto = resolver_cp_string(cp, entry.index1);
-            std::cout << "[" << mnemonico << " #" << cp_index << "] String: \"" << texto << "\"\n";
+            //std::cout << "[" << mnemonico << " #" << cp_index << "] String: \"" << texto << "\"\n";
             ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
         case 15: { // CONSTANT_MethodHandle -> ref_kind e index1
             std::string alvo = resolver_cp_string(cp, entry.index1);
-            std::cout << "[" << mnemonico << " #" << cp_index
+            /*std::cout << "[" << mnemonico << " #" << cp_index
                       << "] MethodHandle (ref_kind=" << static_cast<int>(entry.ref_kind)
-                      << "): " << alvo << "\n";
+                      << "): " << alvo << "\n";*/
             ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
         case 16: { // CONSTANT_MethodType -> index1 aponta para descritor UTF-8
             std::string descritor = resolver_cp_string(cp, entry.index1);
-            std::cout << "[" << mnemonico << " #" << cp_index << "] MethodType: " << descritor << "\n";
+            //std::cout << "[" << mnemonico << " #" << cp_index << "] MethodType: " << descritor << "\n";
             ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
@@ -2268,7 +2268,7 @@ inline void areturn(Context& ctx) {
 // Byte 0xB1: return - Retorna de metodo void (0 slots)
 template <typename Context>
 inline void return_void(Context& ctx) {
-    std::cout << "Instrucao 'return' (0xB1) executada. Encerrando frame.\n";
+    //std::cout << "Instrucao 'return' (0xB1) executada. Encerrando frame.\n";
     ctx.pc = static_cast<uint32_t>(ctx.code.size());
 }
 inline bool ler_u16_be_seguro(const std::vector<uint8_t>& code,
@@ -2416,8 +2416,8 @@ inline void getstatic_JVM(Context& ctx) {
     std::string classe_nome, nome_campo, descritor;
     if (!extrair_ref_cp(ctx, "getstatic", idx, classe_nome, nome_campo, descritor)) return;
 
-    std::cout << "[getstatic #" << idx << "] " << classe_nome << "." << nome_campo
-              << (descritor.empty() ? "" : (":" + descritor)) << "\n";
+    /*std::cout << "[getstatic #" << idx << "] " << classe_nome << "." << nome_campo
+              << (descritor.empty() ? "" : (":" + descritor)) << "\n";*/
 
     // Referencia simbolica padrao (ex.: System.out ou campo estatico de 1/2 slots)
     empilhar_retorno_simbolico(ctx, descritor.empty() ? "L" : descritor, INT32_C(-1));
@@ -2442,8 +2442,8 @@ inline void putstatic_JVM(Context& ctx) {
         if (ctx.erro_execucao) return;
     }
 
-    std::cout << "[putstatic #" << idx << "] " << classe_nome << "." << nome_campo
-              << (descritor.empty() ? "" : (":" + descritor)) << "\n";
+    /*std::cout << "[putstatic #" << idx << "] " << classe_nome << "." << nome_campo
+              << (descritor.empty() ? "" : (":" + descritor)) << "\n";*/
 }
 
 // Byte 0xB4: getfield - Substitui objectref do topo pelo valor do campo de instancia
@@ -2468,8 +2468,8 @@ inline void getfield_JVM(Context& ctx) {
         return;
     }
 
-    std::cout << "[getfield #" << idx << "] " << classe_nome << "." << nome_campo
-              << (descritor.empty() ? "" : (":" + descritor)) << "\n";
+    /*std::cout << "[getfield #" << idx << "] " << classe_nome << "." << nome_campo
+              << (descritor.empty() ? "" : (":" + descritor)) << "\n";*/
 
     empilhar_retorno_simbolico(ctx, descritor.empty() ? "I" : descritor, INT32_C(0));
 }
@@ -2503,8 +2503,8 @@ inline void putfield_JVM(Context& ctx) {
         return;
     }
 
-    std::cout << "[putfield #" << idx << "] " << classe_nome << "." << nome_campo
-              << (descritor.empty() ? "" : (":" + descritor)) << "\n";
+    /*std::cout << "[putfield #" << idx << "] " << classe_nome << "." << nome_campo
+              << (descritor.empty() ? "" : (":" + descritor)) << "\n";*/
 }
 // Auxiliar comum para chamadas com objectref (invokevirtual, invokespecial, invokeinterface)
 template <typename Context>
@@ -2540,8 +2540,8 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
         return;
     }
 
-    std::cout << "[" << mnemonico << " #" << idx << "] "
-              << classe_nome << "." << nome_metodo << descritor << "\n";
+    /*std::cout << "[" << mnemonico << " #" << idx << "] "
+              << classe_nome << "." << nome_metodo << descritor << "\n";*/
 
     // Caso especial conhecido: PrintStream.print / println com (I)V
     if (classe_nome == "java/io/PrintStream" && descritor == "(I)V" && !args_invertidos.empty()) {
@@ -2557,24 +2557,24 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
         int32_t valor = INT32_C(-1);
         const auto& cp = ctx.classe->constant_pool;
 
-        std::cout << "==========DEBUGS ON THE TABLE===========" << "\n";
+        //std::cout << "==========DEBUGS ON THE TABLE===========" << "\n";
         
-        std::cout << "ARG-SLOTS = " << static_cast<int>(arg_slots) << "\n";
-        std::cout << "ARGS = ";
+        //std::cout << "ARG-SLOTS = " << static_cast<int>(arg_slots) << "\n";
+        //std::cout << "ARGS = ";
         for (int m = 0; m < arg_slots; m++) {
-            std::cout << args_invertidos[m] << "\n";
-            std::cout << "CP-TAG = " << static_cast<int>(cp[args_invertidos[m]].tag) << "\n";
-            std::cout << "CP = #" << static_cast<int>(cp[args_invertidos[m]].index1) << "\n";
-            std::cout << "UTF-8 = " << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "\n";
+            //std::cout << args_invertidos[m] << "\n";
+            //std::cout << "CP-TAG = " << static_cast<int>(cp[args_invertidos[m]].tag) << "\n";
+            //std::cout << "CP = #" << static_cast<int>(cp[args_invertidos[m]].index1) << "\n";
+            //std::cout << "UTF-8 = " << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "\n";
             if (nome_metodo == "println") {
-                std::cout << "System.out => {" << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "}{0X0A = nl}" << "\n";
+                std::cout << "System.out => {" << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "}{0X0A = nl}" << "";
             } else if (nome_metodo == "print") {
-                std::cout << "System.out => {" << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "}\n";
+                std::cout << "System.out => {" << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "}";
             }
         }
         std::cout << std::endl;
 
-        std::cout << "==========AND FINE TO HOLLOWKNIGHT======" << "\n";
+        //std::cout << "==========AND FINE TO HOLLOWKNIGHT======" << "\n";
 
         return;
     }
@@ -2619,8 +2619,8 @@ inline void invokestatic_JVM(Context& ctx) {
         if (ctx.erro_execucao) return;
     }
 
-    std::cout << "[invokestatic #" << idx << "] "
-              << classe_nome << "." << nome_metodo << descritor << "\n";
+    /*std::cout << "[invokestatic #" << idx << "] "
+              << classe_nome << "." << nome_metodo << descritor << "\n";*/
 
     empilhar_retorno_simbolico(ctx, descritor, INT32_C(0));
 }
@@ -2679,8 +2679,8 @@ inline void invokedynamic_JVM(Context& ctx) {
         if (ctx.erro_execucao) return;
     }
 
-    std::cout << "[invokedynamic #" << idx << "] " << bootstrap_info << " -> "
-              << nome_metodo << descritor << "\n";
+    /*std::cout << "[invokedynamic #" << idx << "] " << bootstrap_info << " -> "
+              << nome_metodo << descritor << "\n";*/
 
     empilhar_retorno_simbolico(ctx, descritor, INT32_C(0));
 }
@@ -2688,7 +2688,7 @@ inline void invokedynamic_JVM(Context& ctx) {
 template <typename Context>
 inline int32_t alocar_ref_simbolica(Context& ctx, uint32_t seed) {
     (void)ctx;
-    std::cout << seed;
+    //std::cout << seed;
     int32_t ref = static_cast<int32_t>((seed & 0x7FFFFFFFu) + 1u);
     return (ref == 0) ? INT32_C(1) : ref;
 }
@@ -2722,7 +2722,7 @@ inline void new_obj(Context& ctx) {
     }
 
     std::string nome_classe = resolver_cp_string(cp, entry.index1);
-    std::cout << "[new #" << cp_index << "] Classe: " << nome_classe << "\n";
+    //std::cout << "[new #" << cp_index << "] Classe: " << nome_classe << "\n";
 
     // TODO: substituir pela referencia real alocada no Heap quando o Heap existir
     ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(cp_index) * 16u + ctx.pc));
@@ -2771,8 +2771,8 @@ inline void newarray(Context& ctx) {
             return;
     }
 
-    std::cout << "[newarray] tipo=" << tipo_nome << " (atype=" << static_cast<int>(atype)
-              << "), tamanho=" << count << "\n";
+    /*std::cout << "[newarray] tipo=" << tipo_nome << " (atype=" << static_cast<int>(atype)
+              << "), tamanho=" << count << "\n";*/
 
     // TODO: alocar array primitivo de tamanho `count` no Heap e empilhar sua referencia
     ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(atype) * 1024u + static_cast<uint32_t>(count)));
@@ -2815,8 +2815,8 @@ inline void anewarray(Context& ctx) {
     }
 
     std::string nome_elemento = resolver_cp_string(cp, cp[cp_index].index1);
-    std::cout << "[anewarray #" << cp_index << "] elemento=" << nome_elemento
-              << ", tamanho=" << count << "\n";
+    /*std::cout << "[anewarray #" << cp_index << "] elemento=" << nome_elemento
+              << ", tamanho=" << count << "\n";*/
 
     // TODO: alocar array de referencias de tamanho `count` no Heap e empilhar sua referencia
     ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(cp_index) * 256u + static_cast<uint32_t>(count)));
@@ -2841,7 +2841,7 @@ inline void arraylength(Context& ctx) {
 
     // TODO: ler o tamanho real do array em heap[arrayref].size() quando o Heap existir
     int32_t length = INT32_C(0);
-    std::cout << "[arraylength] arrayref=" << arrayref << " -> length=" << length << "\n";
+    //std::cout << "[arraylength] arrayref=" << arrayref << " -> length=" << length << "\n";
     ctx.push(length);
 }
 // Byte 0xBF: athrow - Desempilha referencia de excecao e lanca/propaga a excecao
@@ -2911,8 +2911,8 @@ inline void checkcast(Context& ctx) {
     }
 
     // TODO: validar tipo real de obj_ref no Heap contra tipo_alvo (ClassCastException se incompativel)
-    std::cout << "[checkcast #" << cp_index << "] ref=" << obj_ref
-              << " como " << tipo_alvo << "\n";
+    /*std::cout << "[checkcast #" << cp_index << "] ref=" << obj_ref
+              << " como " << tipo_alvo << "\n";*/
 }
 // Byte 0xC1: instanceof - Desempilha objectref e empilha 1 (true) ou 0 (false).
 // Se objectref == 0 (null), empilha 0 sem erro.
@@ -2952,8 +2952,8 @@ inline void instanceof_JVM(Context& ctx) {
 
     std::string tipo_alvo = resolver_cp_string(cp, cp[cp_index].index1);
     // TODO: verificar no Heap se obj_ref e instancia de tipo_alvo
-    std::cout << "[instanceof #" << cp_index << "] ref=" << obj_ref
-              << " instanceof " << tipo_alvo << "\n";
+    /*std::cout << "[instanceof #" << cp_index << "] ref=" << obj_ref
+              << " instanceof " << tipo_alvo << "\n";*/
     ctx.push(INT32_C(1));
 }
 // Byte 0xC2: monitorenter - Adquire monitor de objectref (lanca NullPointerException se 0)
@@ -2974,7 +2974,7 @@ inline void monitorenter(Context& ctx) {
         return;
     }
 
-    std::cout << "[monitorenter] lock em ref=" << obj_ref << "\n";
+    //std::cout << "[monitorenter] lock em ref=" << obj_ref << "\n";
 }
 // Byte 0xC3: monitorexit - Libera monitor de objectref (lanca NullPointerException se 0)
 template <typename Context>
@@ -2994,7 +2994,7 @@ inline void monitorexit(Context& ctx) {
         return;
     }
 
-    std::cout << "[monitorexit] unlock em ref=" << obj_ref << "\n";
+    //std::cout << "[monitorexit] unlock em ref=" << obj_ref << "\n";
 }
 // Byte 0xC4: wide - Estende indice de variavel local para 16 bits (e constante para 16 bits em iinc)
 template <typename Context>
@@ -3160,8 +3160,8 @@ inline void multianewarray(Context& ctx) {
     }
 
     std::string tipo_array = resolver_cp_string(cp, cp[cp_index].index1);
-    std::cout << "[multianewarray #" << cp_index << "] tipo=" << tipo_array
-              << ", dims=" << static_cast<int>(dimensions) << "\n";
+    /*std::cout << "[multianewarray #" << cp_index << "] tipo=" << tipo_array
+              << ", dims=" << static_cast<int>(dimensions) << "\n";*/
 
     // TODO: alocar estrutura multidimensional no Heap quando o Heap existir
     ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(cp_index) * 512u + dimensions));

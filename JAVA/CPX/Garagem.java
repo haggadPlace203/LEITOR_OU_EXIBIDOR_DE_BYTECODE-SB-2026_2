@@ -70,12 +70,12 @@ public class Garagem {
         System.out.println("--- Fabricando o Carro ---");
         Carro car = new Carro("Ferrari");
 
-        System.out.println("\n--- Fabricando a Moto ---");
+        System.out.println("--- Fabricando a Moto ---");
         Moto mot = new Moto("Honda");
 
-        System.out.println("\n--- Fabricando o Caminhão ---");
+        System.out.println("--- Fabricando o Caminhão ---");
         Caminhao cam = new Caminhao("Volvo");
 
-        System.out.println("\n=== FIM DO PROGRAMA ===");
+        System.out.println("=== FIM DO PROGRAMA ===");
     }
 }

@@ -45,7 +45,7 @@ int main(int argc, char* argv[]) {
     if (argc >= 2) {
         entrada_usuario = argv[1];
     } else {
-        std::cout << "Digite o caminho ou nome da classe (ex: Garagem ou C:\\Teste\\Garagem.class): ";
+        //std::cout << "Digite o caminho ou nome da classe (ex: Garagem ou C:\\Teste\\Garagem.class): ";
         std::getline(std::cin, entrada_usuario);
     }
 
@@ -71,7 +71,7 @@ int main(int argc, char* argv[]) {
     if (main_class == nullptr) {
         return 1;
     }
-    exibir_info_classe(main_class);
+    //exibir_info_classe(main_class);
 
     const MethodInfo* metodo_main = main_class->buscar_main();
     if (metodo_main == nullptr || !metodo_main->code_attr.has_code) {
