@@ -2525,7 +2525,7 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
 
     for (int i = 0; i < arg_slots; ++i) {
         int32_t tmp = ctx.pop();
-        std::cout << "LINE 2527 => " << tmp << "\n";
+        //std::cout << "LINE 2527 => " << tmp << "\n";
         args_invertidos.push_back(tmp);
         if (ctx.erro_execucao) return;
     }
