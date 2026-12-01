@@ -2688,6 +2688,7 @@ inline void invokedynamic_JVM(Context& ctx) {
 template <typename Context>
 inline int32_t alocar_ref_simbolica(Context& ctx, uint32_t seed) {
     (void)ctx;
+    std::cout << seed;
     int32_t ref = static_cast<int32_t>((seed & 0x7FFFFFFFu) + 1u);
     return (ref == 0) ? INT32_C(1) : ref;
 }
