@@ -10,6 +10,28 @@
 
 #include <vector>
 #include <stdint.h>
+#include <unordered_map>
+#include <string>
+
+struct ObjetoInstancia {
+    const ClassFile* classe = nullptr;
+    // Mapeia "nome_campo:descritor" -> valor (para 64 bits usa chave + "_low")
+    std::unordered_map<std::string, int32_t> campos;
+};
+
+inline std::unordered_map<int32_t, ObjetoInstancia>& obter_heap_objetos() {
+    static std::unordered_map<int32_t, ObjetoInstancia> heap_objetos;
+    return heap_objetos;
+}
+
+inline int32_t alocar_objeto_heap(const ClassFile* classe) {
+    static int32_t proximo_id = 1; // 0 é reservado para null
+    int32_t id = proximo_id++;
+    ObjetoInstancia inst;
+    inst.classe = classe;
+    obter_heap_objetos()[id] = std::move(inst);
+    return id;
+}
 
 struct VMContext {
     // 1. PILHA DE OPERANDOS: tamanho máximo N
@@ -27,6 +49,11 @@ struct VMContext {
     const std::vector<uint8_t>& code;
     const ClassFile* classe;
     bool erro_execucao;
+
+    int32_t retorno_high = 0;
+    int32_t retorno_low = 0;
+    bool possui_retorno = false;
+    void (*dispatcher_frame)(VMContext&) = nullptr;
 
     // Construtor: Permite criar o frame passando os limites N e o atributo 'code' diretamente do main
     VMContext(size_t max_stack, size_t max_locals, size_t max_temps, const std::vector<uint8_t>& atributo_code, const ClassFile* classe_carregada = nullptr)

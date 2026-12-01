@@ -2,7 +2,7 @@
 /*  Informações sobre o desenvolvedor & assinatura  */
 /*   Carlos Luan Silva Pereira - Eng. Mecatrônica   */
 /*       Estudante da Universidade de Brasília      */
-/*           Brasília - DF - 20/11/2026             */
+/*           Brasília - DF - 01/12/2026             */
 /*==================================================*/
 
 #ifndef BYTECODE_H
@@ -12,16 +12,18 @@
 #include <stdint.h>
 #include <cstring>
 #include <cmath>
-
-
-#include <iostream> /*!!!!!!!!!!!!!!!!!!!!!!!!*/
+#include <string>
+#include <vector>
+#include <iostream>
 
 /*========Funções otimizadas para execução do bytecode JVM ===========*/
 
 // Byte 0x00: Num faz nada
 template <typename Context>
 inline void nop(Context& ctx){
+    (void)ctx;
     int nop = 0;
+    (void)nop;
 }
 // Byte 0x01: se vc leu é G**
 template <typename Context>
@@ -118,7 +120,7 @@ inline void sipush(Context& ctx){
     ctx.pc++;
     uint8_t b2 = ctx.code[ctx.pc];
     ctx.pc++;
-    uint16_t b3 = (b1 << 8) + b2;
+    uint16_t b3 = static_cast<uint16_t>((static_cast<uint16_t>(b1) << 8) + static_cast<uint16_t>(b2));
     ctx.push(static_cast<int32_t>(static_cast<int16_t>(b3)));
 }
 
@@ -145,27 +147,21 @@ inline void ldc_resolver_1slot(Context& ctx, uint16_t cp_index, const char* mnem
         }
         case 7: { // CONSTANT_Class (ex.: MinhaClasse.class) -> index1 aponta para CONSTANT_Utf8
             std::string nome_classe = resolver_cp_string(cp, entry.index1);
-            //std::cout << "[" << mnemonico << " #" << cp_index << "] Class: " << nome_classe << "\n";
             ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
         case 8: { // CONSTANT_String -> index1 aponta para CONSTANT_Utf8
             std::string texto = resolver_cp_string(cp, entry.index1);
-            //std::cout << "[" << mnemonico << " #" << cp_index << "] String: \"" << texto << "\"\n";
             ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
         case 15: { // CONSTANT_MethodHandle -> ref_kind e index1
             std::string alvo = resolver_cp_string(cp, entry.index1);
-            /*std::cout << "[" << mnemonico << " #" << cp_index
-                      << "] MethodHandle (ref_kind=" << static_cast<int>(entry.ref_kind)
-                      << "): " << alvo << "\n";*/
             ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
         case 16: { // CONSTANT_MethodType -> index1 aponta para descritor UTF-8
             std::string descritor = resolver_cp_string(cp, entry.index1);
-            //std::cout << "[" << mnemonico << " #" << cp_index << "] MethodType: " << descritor << "\n";
             ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
@@ -194,7 +190,7 @@ inline void ldc(Context& ctx) {
 // Byte 0x13: ldc_w - Carrega constante de 1 slot do Constant Pool (indice de 2 bytes)
 template <typename Context>
 inline void ldc_w(Context& ctx) {
-    if (ctx.pc + 1 >= ctx.code.size()) {
+    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size()) {
         std::cerr << "Erro: ldc_w sem operandos suficientes no PC=" << ctx.pc << "\n";
         ctx.erro_execucao = true;
         return;
@@ -209,7 +205,7 @@ inline void ldc_w(Context& ctx) {
 // Byte 0x14: ldc2_w - Carrega constante de 64 bits (2 slots: long ou double) do Constant Pool
 template <typename Context>
 inline void ldc2_w(Context& ctx) {
-    if (ctx.pc + 1 >= ctx.code.size()) {
+    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size()) {
         std::cerr << "Erro: ldc2_w sem operandos suficientes no PC=" << ctx.pc << "\n";
         ctx.erro_execucao = true;
         return;
@@ -303,7 +299,7 @@ inline void iload_3(Context& ctx) {
 template <typename Context>
 inline void lload_0(Context& ctx) {
     ctx.push(ctx.get_local(0));
-    ctx.push(ctx.get_local(1)); // ou ctx.push(0) se cada slot já guarda 64 bits
+    ctx.push(ctx.get_local(1));
 }
 // Byte 0x1F: pega Variável Local (long nos slots 1 e 2) e coloca na pilha
 template <typename Context>
@@ -347,7 +343,7 @@ inline void fload_3(Context& ctx) {
 template <typename Context>
 inline void dload_0(Context& ctx) {
     ctx.push(ctx.get_local(0));
-    ctx.push(ctx.get_local(1)); // ou ctx.push(0) se cada slot já guarda 64 bits
+    ctx.push(ctx.get_local(1));
 }
 // Byte 0x27: pega Variável Local (double nos slots 1 e 2) e coloca na pilha
 template <typename Context>
@@ -422,7 +418,6 @@ inline void iaload(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     if (!preparar_array_load(ctx, "iaload", arrayref, index)) return;
 
-    // TODO: substituir pelo valor real em heap[arrayref][index] quando o Heap existir
     int32_t elem = INT32_C(0);
     ctx.push(elem);
 }
@@ -433,7 +428,6 @@ inline void laload(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     if (!preparar_array_load(ctx, "laload", arrayref, index)) return;
 
-    // TODO: substituir pelo long real em heap[arrayref][index] quando o Heap existir
     int64_t elem = INT64_C(0);
     uint64_t raw = static_cast<uint64_t>(elem);
     ctx.push(static_cast<int32_t>(static_cast<uint32_t>(raw >> 32)));
@@ -446,7 +440,6 @@ inline void faload(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     if (!preparar_array_load(ctx, "faload", arrayref, index)) return;
 
-    // TODO: substituir pelo float real em heap[arrayref][index] quando o Heap existir
     uint32_t raw = UINT32_C(0);
     ctx.push(static_cast<int32_t>(raw));
 }
@@ -457,7 +450,6 @@ inline void daload(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     if (!preparar_array_load(ctx, "daload", arrayref, index)) return;
 
-    // TODO: substituir pelo double real em heap[arrayref][index] quando o Heap existir
     uint64_t raw = UINT64_C(0);
     ctx.push(static_cast<int32_t>(static_cast<uint32_t>(raw >> 32)));
     ctx.push(static_cast<int32_t>(static_cast<uint32_t>(raw & 0xFFFFFFFFULL)));
@@ -469,7 +461,6 @@ inline void aaload(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     if (!preparar_array_load(ctx, "aaload", arrayref, index)) return;
 
-    // TODO: substituir pela referencia real em heap[arrayref][index] quando o Heap existir
     int32_t ref_elem = INT32_C(0);
     ctx.push(ref_elem);
 }
@@ -480,7 +471,6 @@ inline void baload(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     if (!preparar_array_load(ctx, "baload", arrayref, index)) return;
 
-    // TODO: substituir pelo byte/boolean real em heap[arrayref][index] quando o Heap existir
     int8_t raw_byte = 0;
     ctx.push(static_cast<int32_t>(raw_byte));
 }
@@ -491,7 +481,6 @@ inline void caload(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     if (!preparar_array_load(ctx, "caload", arrayref, index)) return;
 
-    // TODO: substituir pelo char real em heap[arrayref][index] quando o Heap existir
     uint16_t raw_char = 0;
     ctx.push(static_cast<int32_t>(raw_char));
 }
@@ -502,7 +491,6 @@ inline void saload(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     if (!preparar_array_load(ctx, "saload", arrayref, index)) return;
 
-    // TODO: substituir pelo short real em heap[arrayref][index] quando o Heap existir
     int16_t raw_short = 0;
     ctx.push(static_cast<int32_t>(raw_short));
 }
@@ -519,7 +507,6 @@ template <typename Context>
 inline void lstore(Context& ctx) {
     uint8_t b1 = ctx.code[ctx.pc];
     ctx.pc++;
-    // Ordem inversa do lload: o segundo slot (b1 + 1) está no topo da pilha
     ctx.set_local(static_cast<uint32_t>(b1) + 1, ctx.pop());
     ctx.set_local(static_cast<uint32_t>(b1), ctx.pop());
 }
@@ -535,7 +522,6 @@ template <typename Context>
 inline void dstore(Context& ctx) {
     uint8_t b1 = ctx.code[ctx.pc];
     ctx.pc++;
-    // Ordem inversa do dload: o segundo slot (b1 + 1) está no topo da pilha
     ctx.set_local(static_cast<uint32_t>(b1) + 1, ctx.pop());
     ctx.set_local(static_cast<uint32_t>(b1), ctx.pop());
 }
@@ -729,8 +715,6 @@ template <typename Context>
 inline void iastore(Context& ctx) {
     int32_t arrayref = 0, index = 0, value = 0;
     if (!preparar_array_store_1slot(ctx, "iastore", arrayref, index, value)) return;
-
-    // TODO: gravar int32_t value em heap[arrayref][index] quando o Heap existir
     (void)value;
 }
 
@@ -740,8 +724,6 @@ inline void lastore(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     uint64_t raw_64 = 0;
     if (!preparar_array_store_2slots(ctx, "lastore", arrayref, index, raw_64)) return;
-
-    // TODO: gravar static_cast<int64_t>(raw_64) em heap[arrayref][index] quando o Heap existir
     (void)raw_64;
 }
 
@@ -750,8 +732,6 @@ template <typename Context>
 inline void fastore(Context& ctx) {
     int32_t arrayref = 0, index = 0, value = 0;
     if (!preparar_array_store_1slot(ctx, "fastore", arrayref, index, value)) return;
-
-    // TODO: gravar uint32_t bits (static_cast<uint32_t>(value)) em heap[arrayref][index]
     (void)value;
 }
 
@@ -761,8 +741,6 @@ inline void dastore(Context& ctx) {
     int32_t arrayref = 0, index = 0;
     uint64_t raw_64 = 0;
     if (!preparar_array_store_2slots(ctx, "dastore", arrayref, index, raw_64)) return;
-
-    // TODO: gravar uint64_t bits raw_64 em heap[arrayref][index] quando o Heap existir
     (void)raw_64;
 }
 
@@ -771,8 +749,6 @@ template <typename Context>
 inline void aastore(Context& ctx) {
     int32_t arrayref = 0, index = 0, ref_val = 0;
     if (!preparar_array_store_1slot(ctx, "aastore", arrayref, index, ref_val)) return;
-
-    // TODO: gravar referencia ref_val em heap[arrayref][index] (e validar ArrayStoreException se aplicavel)
     (void)ref_val;
 }
 
@@ -782,9 +758,7 @@ inline void bastore(Context& ctx) {
     int32_t arrayref = 0, index = 0, value = 0;
     if (!preparar_array_store_1slot(ctx, "bastore", arrayref, index, value)) return;
 
-    // Na JVM, bastore trunca o int para byte (8 bits) ou boolean (bit 0)
     int8_t byte_val = static_cast<int8_t>(value & 0xFF);
-    // TODO: gravar byte_val em heap[arrayref][index] quando o Heap existir
     (void)byte_val;
 }
 
@@ -795,7 +769,6 @@ inline void castore(Context& ctx) {
     if (!preparar_array_store_1slot(ctx, "castore", arrayref, index, value)) return;
 
     uint16_t char_val = static_cast<uint16_t>(value & 0xFFFF);
-    // TODO: gravar char_val em heap[arrayref][index] quando o Heap existir
     (void)char_val;
 }
 
@@ -806,7 +779,6 @@ inline void sastore(Context& ctx) {
     if (!preparar_array_store_1slot(ctx, "sastore", arrayref, index, value)) return;
 
     int16_t short_val = static_cast<int16_t>(value & 0xFFFF);
-    // TODO: gravar short_val em heap[arrayref][index] quando o Heap existir
     (void)short_val;
 }
 
@@ -905,21 +877,18 @@ inline void iadd(Context& ctx) {
 template <typename Context>
 inline void ladd(Context& ctx) {
     if (ctx.size() >= 4) {
-        // Desempilha val1 (64-bit dividido em high e low)
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        int64_t val1 = ((int64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val1 = static_cast<int64_t>((static_cast<uint64_t>(v1_high) << 32) | v1_low);
 
-        // Desempilha val2 (64-bit dividido em high e low)
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         int64_t result = val2 + val1;
 
-        // Empilha o resultado de volta (ocupando 2 slots de 32 bits)
-        ctx.push((uint32_t)(result >> 32));         // high word
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));  // low word
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x62: fadd - Soma dois float (32-bit, 1 slot cada)
@@ -927,31 +896,30 @@ template <typename Context>
 inline void fadd(Context& ctx) {
     if (ctx.size() >= 2) {
         float val1, val2;
-        // Assume conversão segura do slot de 32 bits para float
-        uint32_t raw1 = ctx.top(); ctx.pop();
-        uint32_t raw2 = ctx.top(); ctx.pop();
+        uint32_t raw1 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t raw2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val1, &raw1, sizeof(float));
         std::memcpy(&val2, &raw2, sizeof(float));
-        
+
         float res = val2 + val1;
         uint32_t raw_res;
         std::memcpy(&raw_res, &res, sizeof(uint32_t));
-        ctx.push(raw_res);
+        ctx.push(static_cast<int32_t>(raw_res));
     }
 }
 // Byte 0x63: dadd - Soma dois double (64-bit, consome 4 slots na pilha de 32 bits)
 template <typename Context>
 inline void dadd(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        uint64_t raw_v1 = ((uint64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v1 = (static_cast<uint64_t>(v1_high) << 32) | v1_low;
         double val1;
         std::memcpy(&val1, &raw_v1, sizeof(double));
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        uint64_t raw_v2 = ((uint64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v2 = (static_cast<uint64_t>(v2_high) << 32) | v2_low;
         double val2;
         std::memcpy(&val2, &raw_v2, sizeof(double));
 
@@ -959,8 +927,8 @@ inline void dadd(Context& ctx) {
         uint64_t raw_res;
         std::memcpy(&raw_res, &result, sizeof(uint64_t));
 
-        ctx.push((uint32_t)(raw_res >> 32));
-        ctx.push((uint32_t)(raw_res & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(raw_res >> 32));
+        ctx.push(static_cast<int32_t>(raw_res & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x64: isub - Subtrai dois int (val2 - val1)
@@ -976,18 +944,18 @@ inline void isub(Context& ctx) {
 template <typename Context>
 inline void lsub(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        int64_t val1 = ((int64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val1 = static_cast<int64_t>((static_cast<uint64_t>(v1_high) << 32) | v1_low);
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         int64_t result = val2 - val1;
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x66: fsub - Subtrai dois float (val2 - val1)
@@ -995,36 +963,36 @@ template <typename Context>
 inline void fsub(Context& ctx) {
     if (ctx.size() >= 2) {
         float val1, val2;
-        uint32_t raw1 = ctx.top(); ctx.pop();
-        uint32_t raw2 = ctx.top(); ctx.pop();
+        uint32_t raw1 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t raw2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val1, &raw1, sizeof(float));
         std::memcpy(&val2, &raw2, sizeof(float));
-        
+
         float res = val2 - val1;
         uint32_t raw_res;
         std::memcpy(&raw_res, &res, sizeof(uint32_t));
-        ctx.push(raw_res);
+        ctx.push(static_cast<int32_t>(raw_res));
     }
 }
 // Byte 0x67: dsub - Subtrai dois double (64-bit, val2 - val1)
 template <typename Context>
 inline void dsub(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        uint64_t raw_v1 = ((uint64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v1 = (static_cast<uint64_t>(v1_high) << 32) | v1_low;
         double val1; std::memcpy(&val1, &raw_v1, sizeof(double));
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        uint64_t raw_v2 = ((uint64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v2 = (static_cast<uint64_t>(v2_high) << 32) | v2_low;
         double val2; std::memcpy(&val2, &raw_v2, sizeof(double));
 
         double result = val2 - val1;
         uint64_t raw_res; std::memcpy(&raw_res, &result, sizeof(uint64_t));
 
-        ctx.push((uint32_t)(raw_res >> 32));
-        ctx.push((uint32_t)(raw_res & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(raw_res >> 32));
+        ctx.push(static_cast<int32_t>(raw_res & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x68: imul - Multiplica dois int
@@ -1040,18 +1008,18 @@ inline void imul(Context& ctx) {
 template <typename Context>
 inline void lmul(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        int64_t val1 = ((int64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val1 = static_cast<int64_t>((static_cast<uint64_t>(v1_high) << 32) | v1_low);
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         int64_t result = val2 * val1;
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x6A: fmul - Multiplica dois float
@@ -1059,35 +1027,35 @@ template <typename Context>
 inline void fmul(Context& ctx) {
     if (ctx.size() >= 2) {
         float val1, val2;
-        uint32_t raw1 = ctx.top(); ctx.pop();
-        uint32_t raw2 = ctx.top(); ctx.pop();
+        uint32_t raw1 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t raw2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val1, &raw1, sizeof(float));
         std::memcpy(&val2, &raw2, sizeof(float));
-        
+
         float res = val2 * val1;
         uint32_t raw_res; std::memcpy(&raw_res, &res, sizeof(uint32_t));
-        ctx.push(raw_res);
+        ctx.push(static_cast<int32_t>(raw_res));
     }
 }
 // Byte 0x6B: dmul - Multiplica dois double (64-bit, consome 4 slots)
 template <typename Context>
 inline void dmul(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        uint64_t raw_v1 = ((uint64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v1 = (static_cast<uint64_t>(v1_high) << 32) | v1_low;
         double val1; std::memcpy(&val1, &raw_v1, sizeof(double));
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        uint64_t raw_v2 = ((uint64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v2 = (static_cast<uint64_t>(v2_high) << 32) | v2_low;
         double val2; std::memcpy(&val2, &raw_v2, sizeof(double));
 
         double result = val2 * val1;
         uint64_t raw_res; std::memcpy(&raw_res, &result, sizeof(uint64_t));
 
-        ctx.push((uint32_t)(raw_res >> 32));
-        ctx.push((uint32_t)(raw_res & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(raw_res >> 32));
+        ctx.push(static_cast<int32_t>(raw_res & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x6C: idiv - Divide dois int (val2 / val1)
@@ -1097,7 +1065,6 @@ inline void idiv(Context& ctx) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
         if (val1 == 0) {
-            // Lança ArithmeticException na JVM
             std::cerr << "Erro: ArithmeticException (/ by zero) em idiv no PC=" << ctx.pc << "\n";
             ctx.erro_execucao = true;
             return;
@@ -1109,16 +1076,15 @@ inline void idiv(Context& ctx) {
 template <typename Context>
 inline void ldiv_JVM(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        int64_t val1 = ((int64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val1 = static_cast<int64_t>((static_cast<uint64_t>(v1_high) << 32) | v1_low);
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         if (val1 == 0) {
-            // Lança ArithmeticException
             std::cerr << "Erro: ArithmeticException (/ by zero) em ldiv no PC=" << ctx.pc << "\n";
             ctx.erro_execucao = true;
             return;
@@ -1126,8 +1092,8 @@ inline void ldiv_JVM(Context& ctx) {
 
         int64_t result = val2 / val1;
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x6E: fdiv - Divide dois float (val2 / val1)
@@ -1135,35 +1101,35 @@ template <typename Context>
 inline void fdiv_JVM(Context& ctx) {
     if (ctx.size() >= 2) {
         float val1, val2;
-        uint32_t raw1 = ctx.top(); ctx.pop();
-        uint32_t raw2 = ctx.top(); ctx.pop();
+        uint32_t raw1 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t raw2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val1, &raw1, sizeof(float));
         std::memcpy(&val2, &raw2, sizeof(float));
-        
+
         float res = val2 / val1;
         uint32_t raw_res; std::memcpy(&raw_res, &res, sizeof(uint32_t));
-        ctx.push(raw_res);
+        ctx.push(static_cast<int32_t>(raw_res));
     }
 }
 // Byte 0x6F: ddiv - Divide dois double (64-bit, consome 4 slots)
 template <typename Context>
 inline void ddiv(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        uint64_t raw_v1 = ((uint64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v1 = (static_cast<uint64_t>(v1_high) << 32) | v1_low;
         double val1; std::memcpy(&val1, &raw_v1, sizeof(double));
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        uint64_t raw_v2 = ((uint64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v2 = (static_cast<uint64_t>(v2_high) << 32) | v2_low;
         double val2; std::memcpy(&val2, &raw_v2, sizeof(double));
 
         double result = val2 / val1;
         uint64_t raw_res; std::memcpy(&raw_res, &result, sizeof(uint64_t));
 
-        ctx.push((uint32_t)(raw_res >> 32));
-        ctx.push((uint32_t)(raw_res & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(raw_res >> 32));
+        ctx.push(static_cast<int32_t>(raw_res & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x70: irem - Resto da divisão de dois int (val2 % val1)
@@ -1173,8 +1139,7 @@ inline void irem(Context& ctx) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
         if (val1 == 0) {
-            // Lança ArithmeticException
-            std::cerr << "Erro: ArithmeticException (/ by zero) em idiv no PC=" << ctx.pc << "\n";
+            std::cerr << "Erro: ArithmeticException (/ by zero) em irem no PC=" << ctx.pc << "\n";
             ctx.erro_execucao = true;
             return;
         }
@@ -1185,25 +1150,24 @@ inline void irem(Context& ctx) {
 template <typename Context>
 inline void lrem(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        int64_t val1 = ((int64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val1 = static_cast<int64_t>((static_cast<uint64_t>(v1_high) << 32) | v1_low);
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         if (val1 == 0) {
-            // Lança ArithmeticException
-            std::cerr << "Erro: ArithmeticException (/ by zero) em ldiv no PC=" << ctx.pc << "\n";
+            std::cerr << "Erro: ArithmeticException (/ by zero) em lrem no PC=" << ctx.pc << "\n";
             ctx.erro_execucao = true;
             return;
         }
 
         int64_t result = val2 % val1;
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x72: frem - Resto da divisão de dois float
@@ -1211,35 +1175,35 @@ template <typename Context>
 inline void frem(Context& ctx) {
     if (ctx.size() >= 2) {
         float val1, val2;
-        uint32_t raw1 = ctx.top(); ctx.pop();
-        uint32_t raw2 = ctx.top(); ctx.pop();
+        uint32_t raw1 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t raw2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val1, &raw1, sizeof(float));
         std::memcpy(&val2, &raw2, sizeof(float));
-        
+
         float res = std::fmod(val2, val1);
         uint32_t raw_res; std::memcpy(&raw_res, &res, sizeof(uint32_t));
-        ctx.push(raw_res);
+        ctx.push(static_cast<int32_t>(raw_res));
     }
 }
 // Byte 0x73: drem - Resto da divisão de dois double (64-bit, consome 4 slots)
 template <typename Context>
 inline void drem(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        uint64_t raw_v1 = ((uint64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v1 = (static_cast<uint64_t>(v1_high) << 32) | v1_low;
         double val1; std::memcpy(&val1, &raw_v1, sizeof(double));
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        uint64_t raw_v2 = ((uint64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v2 = (static_cast<uint64_t>(v2_high) << 32) | v2_low;
         double val2; std::memcpy(&val2, &raw_v2, sizeof(double));
 
         double result = std::fmod(val2, val1);
         uint64_t raw_res; std::memcpy(&raw_res, &result, sizeof(uint64_t));
 
-        ctx.push((uint32_t)(raw_res >> 32));
-        ctx.push((uint32_t)(raw_res & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(raw_res >> 32));
+        ctx.push(static_cast<int32_t>(raw_res & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x74: ineg - Inverte o sinal de um int (32-bit, 1 slot)
@@ -1254,14 +1218,14 @@ inline void ineg(Context& ctx) {
 template <typename Context>
 inline void lneg(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t low = ctx.top(); ctx.pop();
-        uint32_t high = ctx.top(); ctx.pop();
-        int64_t val = ((int64_t)high << 32) | low;
-        
+        uint32_t low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val = static_cast<int64_t>((static_cast<uint64_t>(high) << 32) | low);
+
         int64_t result = -val;
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x76: fneg - Inverte o sinal de um float (32-bit, 1 slot)
@@ -1269,36 +1233,36 @@ template <typename Context>
 inline void fneg(Context& ctx) {
     if (ctx.size() >= 1) {
         float val;
-        uint32_t raw = ctx.top(); ctx.pop();
+        uint32_t raw = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val, &raw, sizeof(float));
-        
+
         float res = -val;
         uint32_t raw_res; std::memcpy(&raw_res, &res, sizeof(uint32_t));
-        ctx.push(raw_res);
+        ctx.push(static_cast<int32_t>(raw_res));
     }
 }
 // Byte 0x77: dneg - Inverte o sinal de um double (64-bit, consome 2 slots)
 template <typename Context>
 inline void dneg(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t low = ctx.top(); ctx.pop();
-        uint32_t high = ctx.top(); ctx.pop();
-        uint64_t raw = ((uint64_t)high << 32) | low;
+        uint32_t low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw = (static_cast<uint64_t>(high) << 32) | low;
         double val; std::memcpy(&val, &raw, sizeof(double));
 
         double res = -val;
         uint64_t raw_res; std::memcpy(&raw_res, &res, sizeof(uint64_t));
 
-        ctx.push((uint32_t)(raw_res >> 32));
-        ctx.push((uint32_t)(raw_res & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(raw_res >> 32));
+        ctx.push(static_cast<int32_t>(raw_res & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x78: ishl - Shift à esquerda de int (value2 << value1)
 template <typename Context>
 inline void ishl(Context& ctx) {
     if (ctx.size() >= 2) {
-        int32_t val1 = ctx.top(); ctx.pop(); // distância (32-bit)
-        int32_t val2 = ctx.top(); ctx.pop(); // valor
+        int32_t val1 = ctx.top(); ctx.pop();
+        int32_t val2 = ctx.top(); ctx.pop();
         ctx.push(val2 << (val1 & 0x1F));
     }
 }
@@ -1306,16 +1270,16 @@ inline void ishl(Context& ctx) {
 template <typename Context>
 inline void lshl(Context& ctx) {
     if (ctx.size() >= 3) {
-        int32_t val1 = ctx.top(); ctx.pop(); // distância (int)
-        
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low; // valor (long)
+        int32_t val1 = ctx.top(); ctx.pop();
+
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         int64_t result = val2 << (val1 & 0x3F);
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x7A: ishr - Shift aritmético à direita de int (value2 >> value1)
@@ -1332,15 +1296,15 @@ template <typename Context>
 inline void lshr(Context& ctx) {
     if (ctx.size() >= 3) {
         int32_t val1 = ctx.top(); ctx.pop();
-        
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         int64_t result = val2 >> (val1 & 0x3F);
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x7C: iushr - Shift lógico/sem sinal à direita de int (unsigned)
@@ -1348,8 +1312,8 @@ template <typename Context>
 inline void iushr(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
-        uint32_t val2 = (uint32_t)ctx.top(); ctx.pop();
-        ctx.push((int32_t)(val2 >> (val1 & 0x1F)));
+        uint32_t val2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        ctx.push(static_cast<int32_t>(val2 >> (val1 & 0x1F)));
     }
 }
 // Byte 0x7D: lushr - Shift lógico/sem sinal à direita de long (consome 3 slots)
@@ -1357,15 +1321,15 @@ template <typename Context>
 inline void lushr(Context& ctx) {
     if (ctx.size() >= 3) {
         int32_t val1 = ctx.top(); ctx.pop();
-        
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        uint64_t val2 = ((uint64_t)v2_high << 32) | v2_low;
+
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t val2 = (static_cast<uint64_t>(v2_high) << 32) | v2_low;
 
         uint64_t result = val2 >> (val1 & 0x3F);
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(result >> 32));
+        ctx.push(static_cast<int32_t>(result & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x7E: iand - AND bitwise entre dois int
@@ -1381,18 +1345,18 @@ inline void iand(Context& ctx) {
 template <typename Context>
 inline void land(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        int64_t val1 = ((int64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val1 = static_cast<int64_t>((static_cast<uint64_t>(v1_high) << 32) | v1_low);
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         int64_t result = val2 & val1;
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x80: ior - OR inclusivo bitwise entre dois int
@@ -1408,18 +1372,18 @@ inline void ior(Context& ctx) {
 template <typename Context>
 inline void lor(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        int64_t val1 = ((int64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val1 = static_cast<int64_t>((static_cast<uint64_t>(v1_high) << 32) | v1_low);
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         int64_t result = val2 | val1;
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x82: ixor - XOR (ou exclusivo) bitwise entre dois int
@@ -1435,71 +1399,67 @@ inline void ixor(Context& ctx) {
 template <typename Context>
 inline void lxor(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        int64_t val1 = ((int64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val1 = static_cast<int64_t>((static_cast<uint64_t>(v1_high) << 32) | v1_low);
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         int64_t result = val2 ^ val1;
 
-        ctx.push((uint32_t)(result >> 32));
-        ctx.push((uint32_t)(result & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x84: iinc - Incrementa uma variável local do tipo int por uma constante imediata
 template <typename Context>
 inline void iinc(Context& ctx) {
-    // 1. Lê o índice sem sinal (0 a 255) e avança o PC
-    uint8_t index = ctx.code[ctx.pc];ctx.pc++;
-    // 2. Lê a constante com sinal (-128 a 127) e avança o PC
-    int8_t b1 = static_cast<int8_t>(ctx.code[ctx.pc]);ctx.pc++;
-    // 3. Extensão de sinal de 8 bits para 32 bits
+    uint8_t index = ctx.code[ctx.pc]; ctx.pc++;
+    int8_t b1 = static_cast<int8_t>(ctx.code[ctx.pc]); ctx.pc++;
     int32_t constante = static_cast<int32_t>(b1);
-    // 4. Soma diretamente na variável local apontada por 'index' (sem tocar na pilha!)
-    ctx.set_local(index, ctx.get_local(index) + 1);
+    ctx.set_local(index, ctx.get_local(index) + constante);
 }
 // Byte 0x85: i2l - Converte int (1 slot) para long (2 slots)
 template <typename Context>
 inline void i2l(Context& ctx) {
     if (ctx.size() >= 1) {
-        int32_t val = (int32_t)ctx.top(); ctx.pop();
-        int64_t res = (int64_t)val;
-        ctx.push((uint32_t)(res >> 32));
-        ctx.push((uint32_t)(res & 0xFFFFFFFF));
+        int32_t val = ctx.top(); ctx.pop();
+        int64_t res = static_cast<int64_t>(val);
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x86: i2f - Converte int (1 slot) para float (1 slot)
 template <typename Context>
 inline void i2f(Context& ctx) {
     if (ctx.size() >= 1) {
-        int32_t val = (int32_t)ctx.top(); ctx.pop();
-        float res = (float)val;
+        int32_t val = ctx.top(); ctx.pop();
+        float res = static_cast<float>(val);
         uint32_t raw; std::memcpy(&raw, &res, sizeof(uint32_t));
-        ctx.push(raw);
+        ctx.push(static_cast<int32_t>(raw));
     }
 }
 // Byte 0x87: i2d - Converte int (1 slot) para double (2 slots)
 template <typename Context>
 inline void i2d(Context& ctx) {
     if (ctx.size() >= 1) {
-        int32_t val = (int32_t)ctx.top(); ctx.pop();
-        double res = (double)val;
+        int32_t val = ctx.top(); ctx.pop();
+        double res = static_cast<double>(val);
         uint64_t raw; std::memcpy(&raw, &res, sizeof(uint64_t));
-        ctx.push((uint32_t)(raw >> 32));
-        ctx.push((uint32_t)(raw & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(raw >> 32));
+        ctx.push(static_cast<int32_t>(raw & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x88: l2i - Converte long (2 slots) para int (1 slot)
 template <typename Context>
 inline void l2i(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t low = ctx.top(); ctx.pop();
-        uint32_t high = ctx.top(); ctx.pop();
-        int64_t val = ((int64_t)high << 32) | low;
-        int32_t res = (int32_t)val;
+        uint32_t low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val = static_cast<int64_t>((static_cast<uint64_t>(high) << 32) | low);
+        int32_t res = static_cast<int32_t>(val);
         ctx.push(res);
     }
 }
@@ -1507,25 +1467,25 @@ inline void l2i(Context& ctx) {
 template <typename Context>
 inline void l2f(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t low = ctx.top(); ctx.pop();
-        uint32_t high = ctx.top(); ctx.pop();
-        int64_t val = ((int64_t)high << 32) | low;
-        float res = (float)val;
+        uint32_t low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val = static_cast<int64_t>((static_cast<uint64_t>(high) << 32) | low);
+        float res = static_cast<float>(val);
         uint32_t raw; std::memcpy(&raw, &res, sizeof(uint32_t));
-        ctx.push(raw);
+        ctx.push(static_cast<int32_t>(raw));
     }
 }
 // Byte 0x8A: l2d - Converte long (2 slots) para double (2 slots)
 template <typename Context>
 inline void l2d(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t low = ctx.top(); ctx.pop();
-        uint32_t high = ctx.top(); ctx.pop();
-        int64_t val = ((int64_t)high << 32) | low;
-        double res = (double)val;
+        uint32_t low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val = static_cast<int64_t>((static_cast<uint64_t>(high) << 32) | low);
+        double res = static_cast<double>(val);
         uint64_t raw; std::memcpy(&raw, &res, sizeof(uint64_t));
-        ctx.push((uint32_t)(raw >> 32));
-        ctx.push((uint32_t)(raw & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(raw >> 32));
+        ctx.push(static_cast<int32_t>(raw & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x8B: f2i - Converte float (1 slot) para int (1 slot)
@@ -1533,9 +1493,9 @@ template <typename Context>
 inline void f2i(Context& ctx) {
     if (ctx.size() >= 1) {
         float val;
-        uint32_t raw = ctx.top(); ctx.pop();
+        uint32_t raw = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val, &raw, sizeof(float));
-        int32_t res = (int32_t)val;
+        int32_t res = static_cast<int32_t>(val);
         ctx.push(res);
     }
 }
@@ -1544,11 +1504,11 @@ template <typename Context>
 inline void f2l(Context& ctx) {
     if (ctx.size() >= 1) {
         float val;
-        uint32_t raw = ctx.top(); ctx.pop();
+        uint32_t raw = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val, &raw, sizeof(float));
-        int64_t res = (int64_t)val;
-        ctx.push((uint32_t)(res >> 32));
-        ctx.push((uint32_t)(res & 0xFFFFFFFF));
+        int64_t res = static_cast<int64_t>(val);
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x8D: f2d - Converte float (1 slot) para double (2 slots)
@@ -1556,23 +1516,23 @@ template <typename Context>
 inline void f2d(Context& ctx) {
     if (ctx.size() >= 1) {
         float val;
-        uint32_t raw = ctx.top(); ctx.pop();
+        uint32_t raw = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val, &raw, sizeof(float));
-        double res = (double)val;
+        double res = static_cast<double>(val);
         uint64_t raw_res; std::memcpy(&raw_res, &res, sizeof(uint64_t));
-        ctx.push((uint32_t)(raw_res >> 32));
-        ctx.push((uint32_t)(raw_res & 0xFFFFFFFF));
+        ctx.push(static_cast<int32_t>(raw_res >> 32));
+        ctx.push(static_cast<int32_t>(raw_res & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x8E: d2i - Converte double (2 slots) para int (1 slot)
 template <typename Context>
 inline void d2i(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t low = ctx.top(); ctx.pop();
-        uint32_t high = ctx.top(); ctx.pop();
-        uint64_t raw = ((uint64_t)high << 32) | low;
+        uint32_t low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw = (static_cast<uint64_t>(high) << 32) | low;
         double val; std::memcpy(&val, &raw, sizeof(double));
-        int32_t res = (int32_t)val;
+        int32_t res = static_cast<int32_t>(val);
         ctx.push(res);
     }
 }
@@ -1580,34 +1540,34 @@ inline void d2i(Context& ctx) {
 template <typename Context>
 inline void d2l(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t low = ctx.top(); ctx.pop();
-        uint32_t high = ctx.top(); ctx.pop();
-        uint64_t raw = ((uint64_t)high << 32) | low;
+        uint32_t low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw = (static_cast<uint64_t>(high) << 32) | low;
         double val; std::memcpy(&val, &raw, sizeof(double));
-        int64_t res = (int64_t)val;
-        ctx.push((uint32_t)(res >> 32));
-        ctx.push((uint32_t)(res & 0xFFFFFFFF));
+        int64_t res = static_cast<int64_t>(val);
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) >> 32));
+        ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) & 0xFFFFFFFFULL));
     }
 }
 // Byte 0x90: d2f - Converte double (2 slots) para float (1 slot)
 template <typename Context>
 inline void d2f(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t low = ctx.top(); ctx.pop();
-        uint32_t high = ctx.top(); ctx.pop();
-        uint64_t raw = ((uint64_t)high << 32) | low;
+        uint32_t low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw = (static_cast<uint64_t>(high) << 32) | low;
         double val; std::memcpy(&val, &raw, sizeof(double));
-        float res = (float)val;
+        float res = static_cast<float>(val);
         uint32_t raw_res; std::memcpy(&raw_res, &res, sizeof(uint32_t));
-        ctx.push(raw_res);
+        ctx.push(static_cast<int32_t>(raw_res));
     }
 }
 // Byte 0x91: i2b - Trunca int para byte (com sinal) e empilha como int
 template <typename Context>
 inline void i2b(Context& ctx) {
     if (ctx.size() >= 1) {
-        int32_t val = (int32_t)ctx.top(); ctx.pop();
-        int32_t res = (int32_t)(int8_t)val;
+        int32_t val = ctx.top(); ctx.pop();
+        int32_t res = static_cast<int32_t>(static_cast<int8_t>(val));
         ctx.push(res);
     }
 }
@@ -1615,8 +1575,8 @@ inline void i2b(Context& ctx) {
 template <typename Context>
 inline void i2c(Context& ctx) {
     if (ctx.size() >= 1) {
-        int32_t val = (int32_t)ctx.top(); ctx.pop();
-        int32_t res = (int32_t)(uint16_t)val;
+        int32_t val = ctx.top(); ctx.pop();
+        int32_t res = static_cast<int32_t>(static_cast<uint16_t>(val));
         ctx.push(res);
     }
 }
@@ -1624,8 +1584,8 @@ inline void i2c(Context& ctx) {
 template <typename Context>
 inline void i2s(Context& ctx) {
     if (ctx.size() >= 1) {
-        int32_t val = (int32_t)ctx.top(); ctx.pop();
-        int32_t res = (int32_t)(int16_t)val;
+        int32_t val = ctx.top(); ctx.pop();
+        int32_t res = static_cast<int32_t>(static_cast<int16_t>(val));
         ctx.push(res);
     }
 }
@@ -1633,13 +1593,13 @@ inline void i2s(Context& ctx) {
 template <typename Context>
 inline void lcmp(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        int64_t val1 = ((int64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val1 = static_cast<int64_t>((static_cast<uint64_t>(v1_high) << 32) | v1_low);
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        int64_t val2 = ((int64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         if (val2 > val1) ctx.push(1);
         else if (val2 == val1) ctx.push(0);
@@ -1651,8 +1611,8 @@ template <typename Context>
 inline void fcmpl(Context& ctx) {
     if (ctx.size() >= 2) {
         float val1, val2;
-        uint32_t raw1 = ctx.top(); ctx.pop();
-        uint32_t raw2 = ctx.top(); ctx.pop();
+        uint32_t raw1 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t raw2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val1, &raw1, sizeof(float));
         std::memcpy(&val2, &raw2, sizeof(float));
 
@@ -1672,8 +1632,8 @@ template <typename Context>
 inline void fcmpg(Context& ctx) {
     if (ctx.size() >= 2) {
         float val1, val2;
-        uint32_t raw1 = ctx.top(); ctx.pop();
-        uint32_t raw2 = ctx.top(); ctx.pop();
+        uint32_t raw1 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t raw2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val1, &raw1, sizeof(float));
         std::memcpy(&val2, &raw2, sizeof(float));
 
@@ -1692,14 +1652,14 @@ inline void fcmpg(Context& ctx) {
 template <typename Context>
 inline void dcmpl(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        uint64_t raw_v1 = ((uint64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v1 = (static_cast<uint64_t>(v1_high) << 32) | v1_low;
         double val1; std::memcpy(&val1, &raw_v1, sizeof(double));
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        uint64_t raw_v2 = ((uint64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v2 = (static_cast<uint64_t>(v2_high) << 32) | v2_low;
         double val2; std::memcpy(&val2, &raw_v2, sizeof(double));
 
         if (std::isnan(val1) || std::isnan(val2)) {
@@ -1717,14 +1677,14 @@ inline void dcmpl(Context& ctx) {
 template <typename Context>
 inline void dcmpg(Context& ctx) {
     if (ctx.size() >= 4) {
-        uint32_t v1_low = ctx.top(); ctx.pop();
-        uint32_t v1_high = ctx.top(); ctx.pop();
-        uint64_t raw_v1 = ((uint64_t)v1_high << 32) | v1_low;
+        uint32_t v1_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v1_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v1 = (static_cast<uint64_t>(v1_high) << 32) | v1_low;
         double val1; std::memcpy(&val1, &raw_v1, sizeof(double));
 
-        uint32_t v2_low = ctx.top(); ctx.pop();
-        uint32_t v2_high = ctx.top(); ctx.pop();
-        uint64_t raw_v2 = ((uint64_t)v2_high << 32) | v2_low;
+        uint32_t v2_low = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint64_t raw_v2 = (static_cast<uint64_t>(v2_high) << 32) | v2_low;
         double val2; std::memcpy(&val2, &raw_v2, sizeof(double));
 
         if (std::isnan(val1) || std::isnan(val2)) {
@@ -1743,14 +1703,14 @@ template <typename Context>
 inline void ifeq(Context& ctx) {
     if (ctx.size() >= 1) {
         int32_t val = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1; // Posição do opcode ifeq
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++; // ou ctx.code[ctx.pc++]
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++; // ou ctx.code[ctx.pc++]
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val == 0) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1759,14 +1719,14 @@ template <typename Context>
 inline void ifne(Context& ctx) {
     if (ctx.size() >= 1) {
         int32_t val = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val != 0) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1775,14 +1735,14 @@ template <typename Context>
 inline void iflt(Context& ctx) {
     if (ctx.size() >= 1) {
         int32_t val = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val < 0) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1791,14 +1751,14 @@ template <typename Context>
 inline void ifge(Context& ctx) {
     if (ctx.size() >= 1) {
         int32_t val = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val >= 0) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1807,14 +1767,14 @@ template <typename Context>
 inline void ifgt(Context& ctx) {
     if (ctx.size() >= 1) {
         int32_t val = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val > 0) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1823,14 +1783,14 @@ template <typename Context>
 inline void ifle(Context& ctx) {
     if (ctx.size() >= 1) {
         int32_t val = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val <= 0) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1840,14 +1800,14 @@ inline void if_icmpeq(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val2 == val1) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1857,14 +1817,14 @@ inline void if_icmpne(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val2 != val1) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1874,14 +1834,14 @@ inline void if_icmplt(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val2 < val1) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1891,14 +1851,14 @@ inline void if_icmpge(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val2 >= val1) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1908,14 +1868,14 @@ inline void if_icmpgt(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val2 > val1) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1925,14 +1885,14 @@ inline void if_icmple(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val2 <= val1) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1940,16 +1900,16 @@ inline void if_icmple(Context& ctx) {
 template <typename Context>
 inline void if_acmpeq(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t val1 = ctx.top(); ctx.pop();
-        uint32_t val2 = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        uint32_t val1 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t val2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val2 == val1) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
@@ -1957,29 +1917,29 @@ inline void if_acmpeq(Context& ctx) {
 template <typename Context>
 inline void if_acmpne(Context& ctx) {
     if (ctx.size() >= 2) {
-        uint32_t val1 = ctx.top(); ctx.pop();
-        uint32_t val2 = ctx.top(); ctx.pop();
-        int32_t branch_pc = ctx.pc - 1;
-        
-        int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-        int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-        int16_t offset = (high << 8) | low;
+        uint32_t val1 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        uint32_t val2 = static_cast<uint32_t>(ctx.top()); ctx.pop();
+        int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
+
+        int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+        int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+        int16_t offset = static_cast<int16_t>((high << 8) | low);
 
         if (val2 != val1) {
-            ctx.pc = branch_pc + offset;
+            ctx.pc = static_cast<uint32_t>(branch_pc + offset);
         }
     }
 }
 // Byte 0xA7: goto - Salto incondicional de 16 bits
 template <typename Context>
 inline void goto_JVM(Context& ctx) {
-    int32_t branch_pc = ctx.pc - 1; // Posição do opcode goto
-    
-    int16_t high = ctx.code[ctx.pc]; ctx.pc++;
-    int16_t low = ctx.code[ctx.pc];  ctx.pc++;
-    int16_t offset = (high << 8) | low;
+    int32_t branch_pc = static_cast<int32_t>(ctx.pc) - 1;
 
-    ctx.pc = branch_pc + offset;
+    int16_t high = static_cast<int16_t>(ctx.code[ctx.pc]); ctx.pc++;
+    int16_t low = static_cast<int16_t>(ctx.code[ctx.pc]);  ctx.pc++;
+    int16_t offset = static_cast<int16_t>((high << 8) | low);
+
+    ctx.pc = static_cast<uint32_t>(branch_pc + offset);
 }
 inline int16_t ler_i16_be(const std::vector<uint8_t>& code, size_t pos) {
     uint16_t raw = static_cast<uint16_t>(
@@ -2008,7 +1968,6 @@ inline bool aplicar_salto_relativo(uint32_t base_pc, int32_t offset, size_t code
 // Byte 0xA8: jsr - Jump subroutine (empilha endereco de retorno e salta para offset de 16 bits)
 template <typename Context>
 inline void jsr(Context& ctx) {
-    // base_pc e o endereco do proprio opcode 0xA8 (ja que o loop incrementa pc apos ler o opcode)
     uint32_t base_pc = (ctx.pc > 0) ? (ctx.pc - 1) : 0;
 
     if (static_cast<size_t>(base_pc) + 2 >= ctx.code.size()) {
@@ -2073,7 +2032,6 @@ inline void tableswitch(Context& ctx) {
     int32_t index = ctx.pop();
     if (ctx.erro_execucao) return;
 
-    // Padding: avanca ate o proximo endereco multiplo de 4 a partir de base_pc + 1
     size_t cursor = (static_cast<size_t>(base_pc) + 4u) & ~static_cast<size_t>(3u);
     if (cursor + 12 > ctx.code.size()) {
         std::cerr << "Erro: tableswitch truncado no cabecalho no PC=" << base_pc << "\n";
@@ -2178,15 +2136,16 @@ inline void lookupswitch(Context& ctx) {
 template <typename Context>
 inline void registrar_retorno_1slot(Context& ctx, const char* mnemonico, int32_t val) {
     (void)mnemonico;
-    (void)val;
-    // Se o seu Context tiver um campo de retorno (ex.: ctx.retorno_pendente / ctx.frame_encerrado),
-    // você pode salvá-lo aqui e marcar ctx.frame_encerrado = true.
+    ctx.retorno_low = val;
+    ctx.retorno_high = 0;
+    ctx.possui_retorno = true;
 }
 template <typename Context>
 inline void registrar_retorno_2slots(Context& ctx, const char* mnemonico, int32_t high_word, int32_t low_word) {
     (void)mnemonico;
-    (void)high_word;
-    (void)low_word;
+    ctx.retorno_high = high_word;
+    ctx.retorno_low = low_word;
+    ctx.possui_retorno = true;
 }
 // Byte 0xAC: ireturn - Retorna um int (32 bits, 1 slot) de um metodo
 template <typename Context>
@@ -2268,7 +2227,6 @@ inline void areturn(Context& ctx) {
 // Byte 0xB1: return - Retorna de metodo void (0 slots)
 template <typename Context>
 inline void return_void(Context& ctx) {
-    //std::cout << "Instrucao 'return' (0xB1) executada. Encerrando frame.\n";
     ctx.pc = static_cast<uint32_t>(ctx.code.size());
 }
 inline bool ler_u16_be_seguro(const std::vector<uint8_t>& code,
@@ -2312,7 +2270,6 @@ inline bool extrair_ref_cp(Context& ctx,
 
     const auto& entry = cp[cp_index];
 
-    // CONSTANT_InvokeDynamic (tag 18): index1 = bootstrap_method_attr_index, index2 = NameAndType
     if (entry.tag == 18) {
         classe_nome = "<bootstrap#" + std::to_string(entry.index1) + ">";
         if (entry.index2 < cp.size() && cp[entry.index2].tag == 12) {
@@ -2360,7 +2317,6 @@ inline bool descritor_e_void(const std::string& descritor) {
     return (!ret.empty() && ret[0] == 'V');
 }
 
-// Conta slots de argumentos a partir do descritor "(...)" (ignora o tipo de retorno apos ')')
 inline int contar_slots_argumentos(const std::string& descritor) {
     int slots = 0;
     size_t i = 0;
@@ -2402,8 +2358,8 @@ inline void empilhar_retorno_simbolico(Context& ctx, const std::string& descrito
         return;
     }
     if (descritor_e_64bits(descritor)) {
-        ctx.push(INT32_C(0)); // high_word placeholder
-        ctx.push(INT32_C(0)); // low_word placeholder
+        ctx.push(INT32_C(0));
+        ctx.push(INT32_C(0));
     } else {
         ctx.push(ref_simbolica);
     }
@@ -2416,10 +2372,6 @@ inline void getstatic_JVM(Context& ctx) {
     std::string classe_nome, nome_campo, descritor;
     if (!extrair_ref_cp(ctx, "getstatic", idx, classe_nome, nome_campo, descritor)) return;
 
-    /*std::cout << "[getstatic #" << idx << "] " << classe_nome << "." << nome_campo
-              << (descritor.empty() ? "" : (":" + descritor)) << "\n";*/
-
-    // Referencia simbolica padrao (ex.: System.out ou campo estatico de 1/2 slots)
     empilhar_retorno_simbolico(ctx, descritor.empty() ? "L" : descritor, INT32_C(-1));
 }
 
@@ -2430,20 +2382,17 @@ inline void putstatic_JVM(Context& ctx) {
     std::string classe_nome, nome_campo, descritor;
     if (!extrair_ref_cp(ctx, "putstatic", idx, classe_nome, nome_campo, descritor)) return;
 
-    int slots = descritor_e_64bits(descritor) ? 2 : 1;
+    size_t slots = descritor_e_64bits(descritor) ? 2u : 1u;
     if (ctx.size() < slots) {
         std::cerr << "Erro: pilha insuficiente em putstatic no PC=" << ctx.pc << "\n";
         ctx.erro_execucao = true;
         return;
     }
 
-    for (int i = 0; i < slots; ++i) {
+    for (size_t i = 0; i < slots; ++i) {
         (void)ctx.pop();
         if (ctx.erro_execucao) return;
     }
-
-    /*std::cout << "[putstatic #" << idx << "] " << classe_nome << "." << nome_campo
-              << (descritor.empty() ? "" : (":" + descritor)) << "\n";*/
 }
 
 // Byte 0xB4: getfield - Substitui objectref do topo pelo valor do campo de instancia
@@ -2468,8 +2417,25 @@ inline void getfield_JVM(Context& ctx) {
         return;
     }
 
-    /*std::cout << "[getfield #" << idx << "] " << classe_nome << "." << nome_campo
-              << (descritor.empty() ? "" : (":" + descritor)) << "\n";*/
+    auto& heap = obter_heap_objetos();
+    auto it = heap.find(obj_ref);
+    if (it != heap.end()) {
+        std::string chave = nome_campo + ":" + descritor;
+        if (descritor_e_64bits(descritor)) {
+            auto it_h = it->second.campos.find(chave);
+            auto it_l = it->second.campos.find(chave + "_low");
+            int32_t high = (it_h != it->second.campos.end()) ? it_h->second : 0;
+            int32_t low  = (it_l != it->second.campos.end()) ? it_l->second : 0;
+            ctx.push(high);
+            ctx.push(low);
+            return;
+        } else {
+            auto it_v = it->second.campos.find(chave);
+            int32_t val = (it_v != it->second.campos.end()) ? it_v->second : 0;
+            ctx.push(val);
+            return;
+        }
+    }
 
     empilhar_retorno_simbolico(ctx, descritor.empty() ? "I" : descritor, INT32_C(0));
 }
@@ -2481,16 +2447,22 @@ inline void putfield_JVM(Context& ctx) {
     std::string classe_nome, nome_campo, descritor;
     if (!extrair_ref_cp(ctx, "putfield", idx, classe_nome, nome_campo, descritor)) return;
 
-    int val_slots = descritor_e_64bits(descritor) ? 2 : 1;
-    // Precisa do valor (1 ou 2 slots) + objectref (1 slot)
-    if (ctx.size() < val_slots + 1) {
+    bool is_64 = descritor_e_64bits(descritor);
+    size_t val_slots = is_64 ? 2u : 1u;
+    if (ctx.size() < val_slots + 1u) {
         std::cerr << "Erro: pilha insuficiente em putfield no PC=" << ctx.pc << "\n";
         ctx.erro_execucao = true;
         return;
     }
 
-    for (int i = 0; i < val_slots; ++i) {
-        (void)ctx.pop();
+    int32_t low_word = 0, high_word = 0;
+    if (is_64) {
+        low_word = ctx.pop();
+        if (ctx.erro_execucao) return;
+        high_word = ctx.pop();
+        if (ctx.erro_execucao) return;
+    } else {
+        low_word = ctx.pop();
         if (ctx.erro_execucao) return;
     }
 
@@ -2503,20 +2475,115 @@ inline void putfield_JVM(Context& ctx) {
         return;
     }
 
-    /*std::cout << "[putfield #" << idx << "] " << classe_nome << "." << nome_campo
-              << (descritor.empty() ? "" : (":" + descritor)) << "\n";*/
+    auto& heap = obter_heap_objetos();
+    auto it = heap.find(obj_ref);
+    if (it != heap.end()) {
+        std::string chave = nome_campo + ":" + descritor;
+        if (is_64) {
+            it->second.campos[chave] = high_word;
+            it->second.campos[chave + "_low"] = low_word;
+        } else {
+            it->second.campos[chave] = low_word;
+        }
+    }
 }
-// Auxiliar comum para chamadas com objectref (invokevirtual, invokespecial, invokeinterface)
+
+/*==================================================*/
+/*   AUXILIARES DE HIERARQUIA E DESPACHO DE FRAME   */
+/*==================================================*/
+
+inline const MethodInfo* resolver_metodo_hierarquia(const ClassFile* classe_inicial,
+                                                    const std::string& nome,
+                                                    const std::string& descritor,
+                                                    const ClassFile*& out_classe_dona) {
+    const ClassFile* atual = classe_inicial;
+    while (atual != nullptr) {
+        for (const auto& m : atual->methods) {
+            if (m.name == nome && m.descriptor == descritor) {
+                out_classe_dona = atual;
+                return &m;
+            }
+        }
+        if (atual->super_class_name == "none" || atual->super_class_name == "java/lang/Object") {
+            break;
+        }
+        atual = buscar_classe(atual->super_class_name);
+    }
+    return nullptr;
+}
+
+template <typename Context>
+inline void invocar_frame_metodo(Context& ctx_chamador,
+                                 const ClassFile* classe_alvo,
+                                 const std::string& nome_metodo,
+                                 const std::string& descritor,
+                                 int32_t obj_ref,
+                                 const std::vector<int32_t>& args_invertidos,
+                                 bool tem_this) {
+    if (!classe_alvo) {
+        empilhar_retorno_simbolico(ctx_chamador, descritor, INT32_C(0));
+        return;
+    }
+
+    const ClassFile* classe_dona = nullptr;
+    const MethodInfo* metodo = resolver_metodo_hierarquia(classe_alvo, nome_metodo, descritor, classe_dona);
+
+    if (!metodo || !metodo->code_attr.has_code) {
+        std::cerr << "Erro: NoSuchMethodError: " << classe_alvo->this_class_name
+                  << "." << nome_metodo << descritor << "\n";
+        ctx_chamador.erro_execucao = true;
+        return;
+    }
+
+    Context novo_frame(
+        metodo->code_attr.max_stack,
+        metodo->code_attr.max_locals,
+        0,
+        metodo->code_attr.code,
+        classe_dona
+    );
+    novo_frame.dispatcher_frame = ctx_chamador.dispatcher_frame;
+
+    size_t local_idx = 0;
+    if (tem_this) {
+        novo_frame.set_local(local_idx++, obj_ref);
+    }
+
+    for (int i = static_cast<int>(args_invertidos.size()) - 1; i >= 0; --i) {
+        novo_frame.set_local(local_idx++, args_invertidos[static_cast<size_t>(i)]);
+    }
+
+    if (ctx_chamador.dispatcher_frame) {
+        ctx_chamador.dispatcher_frame(novo_frame);
+    }
+
+    if (novo_frame.erro_execucao) {
+        ctx_chamador.erro_execucao = true;
+        return;
+    }
+
+    if (!descritor_e_void(descritor)) {
+        if (descritor_e_64bits(descritor)) {
+            ctx_chamador.push(novo_frame.retorno_high);
+            ctx_chamador.push(novo_frame.retorno_low);
+        } else {
+            ctx_chamador.push(novo_frame.retorno_low);
+        }
+    }
+}
+
+// Auxiliar comum para chamadas com objectref (invokevirtual, invokeinterface)
 template <typename Context>
 inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, uint16_t idx,
                                           const std::string& classe_nome,
                                           const std::string& nome_metodo,
                                           const std::string& descritor) {
+    (void)idx;
     int arg_slots = contar_slots_argumentos(descritor);
     std::vector<int32_t> args_invertidos;
     args_invertidos.reserve(static_cast<size_t>(arg_slots));
 
-    if (ctx.size() < arg_slots + 1) {
+    if (ctx.size() < static_cast<size_t>(arg_slots + 1)) {
         std::cerr << "Erro: pilha insuficiente para argumentos/receptor em " << mnemonico
                   << " no PC=" << ctx.pc << "\n";
         ctx.erro_execucao = true;
@@ -2525,7 +2592,6 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
 
     for (int i = 0; i < arg_slots; ++i) {
         int32_t tmp = ctx.pop();
-        //std::cout << "LINE 2527 => " << tmp << "\n";
         args_invertidos.push_back(tmp);
         if (ctx.erro_execucao) return;
     }
@@ -2540,10 +2606,6 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
         return;
     }
 
-    /*std::cout << "[" << mnemonico << " #" << idx << "] "
-              << classe_nome << "." << nome_metodo << descritor << "\n";*/
-
-    // Caso especial conhecido: PrintStream.print / println com (I)V
     if (classe_nome == "java/io/PrintStream" && descritor == "(I)V" && !args_invertidos.empty()) {
         int32_t valor = args_invertidos[0];
         if (nome_metodo == "println") {
@@ -2552,35 +2614,34 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
             std::cout << "System.out => " << valor << "\n";
         }
         return;
-    }else if (classe_nome == "java/io/PrintStream" && descritor == "(Ljava/lang/String;)V" && !args_invertidos.empty()) {
-        
-        int32_t valor = INT32_C(-1);
+    } else if (classe_nome == "java/io/PrintStream" && descritor == "(Ljava/lang/String;)V" && !args_invertidos.empty()) {
         const auto& cp = ctx.classe->constant_pool;
-
-        //std::cout << "==========DEBUGS ON THE TABLE===========" << "\n";
-        
-        //std::cout << "ARG-SLOTS = " << static_cast<int>(arg_slots) << "\n";
-        //std::cout << "ARGS = ";
         for (int m = 0; m < arg_slots; m++) {
-            //std::cout << args_invertidos[m] << "\n";
-            //std::cout << "CP-TAG = " << static_cast<int>(cp[args_invertidos[m]].tag) << "\n";
-            //std::cout << "CP = #" << static_cast<int>(cp[args_invertidos[m]].index1) << "\n";
-            //std::cout << "UTF-8 = " << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "\n";
-            if (nome_metodo == "println") {
-                std::cout << "System.out => {" << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "}{0X0A = nl}" << "";
-            } else if (nome_metodo == "print") {
-                std::cout << "System.out => {" << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "}";
+            uint32_t cp_str_idx = static_cast<uint32_t>(args_invertidos[static_cast<size_t>(m)]);
+            if (cp_str_idx < cp.size() && cp[cp_str_idx].index1 < cp.size()) {
+                if (nome_metodo == "println") {
+                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << "}{0X0A = nl}";
+                } else if (nome_metodo == "print") {
+                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << "}";
+                }
+            } else {
+                std::cout << "System.out => [String ref=" << args_invertidos[static_cast<size_t>(m)] << "]";
             }
         }
         std::cout << std::endl;
+        return;
+    }
 
-        //std::cout << "==========AND FINE TO HOLLOWKNIGHT======" << "\n";
-
+    auto& heap = obter_heap_objetos();
+    auto it_obj = heap.find(obj_ref);
+    if (it_obj != heap.end() && it_obj->second.classe != nullptr) {
+        invocar_frame_metodo(ctx, it_obj->second.classe, nome_metodo, descritor, obj_ref, args_invertidos, true);
         return;
     }
 
     empilhar_retorno_simbolico(ctx, descritor, INT32_C(0));
 }
+
 // Byte 0xB6: invokevirtual - Despacho virtual em instancia
 template <typename Context>
 inline void invokevirtual_JVM(Context& ctx) {
@@ -2590,6 +2651,7 @@ inline void invokevirtual_JVM(Context& ctx) {
 
     executar_chamada_de_instancia(ctx, "invokevirtual", idx, classe_nome, nome_metodo, descritor);
 }
+
 // Byte 0xB7: invokespecial - Construtor (<init>), metodos privados ou super
 template <typename Context>
 inline void invokespecial_JVM(Context& ctx) {
@@ -2597,8 +2659,45 @@ inline void invokespecial_JVM(Context& ctx) {
     std::string classe_nome, nome_metodo, descritor;
     if (!extrair_ref_cp(ctx, "invokespecial", idx, classe_nome, nome_metodo, descritor)) return;
 
-    executar_chamada_de_instancia(ctx, "invokespecial", idx, classe_nome, nome_metodo, descritor);
+    int arg_slots = contar_slots_argumentos(descritor);
+    if (ctx.size() < static_cast<size_t>(arg_slots + 1)) {
+        std::cerr << "Erro: pilha insuficiente em invokespecial no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    std::vector<int32_t> args_invertidos;
+    args_invertidos.reserve(static_cast<size_t>(arg_slots));
+    for (int i = 0; i < arg_slots; ++i) {
+        args_invertidos.push_back(ctx.pop());
+        if (ctx.erro_execucao) return;
+    }
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em invokespecial ("
+                  << classe_nome << "." << nome_metodo << descritor << ")\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (classe_nome == "java/lang/Object" && nome_metodo == "<init>") {
+        return;
+    }
+
+    ClassFile* classe_alvo = buscar_classe(classe_nome);
+    std::cout << "L2691 = " << classe_nome;
+    if (!classe_alvo) {
+        std::cerr << "Erro: classe nao encontrada em invokespecial: " << classe_nome << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    invocar_frame_metodo(ctx, classe_alvo, nome_metodo, descritor, obj_ref, args_invertidos, true);
 }
+
 // Byte 0xB8: invokestatic - Metodo estatico (nao consome objectref da pilha)
 template <typename Context>
 inline void invokestatic_JVM(Context& ctx) {
@@ -2607,23 +2706,29 @@ inline void invokestatic_JVM(Context& ctx) {
     if (!extrair_ref_cp(ctx, "invokestatic", idx, classe_nome, nome_metodo, descritor)) return;
 
     int arg_slots = contar_slots_argumentos(descritor);
-    if (ctx.size() < arg_slots) {
+    if (ctx.size() < static_cast<size_t>(arg_slots)) {
         std::cerr << "Erro: pilha insuficiente para argumentos em invokestatic no PC="
                   << ctx.pc << "\n";
         ctx.erro_execucao = true;
         return;
     }
 
+    std::vector<int32_t> args_invertidos;
+    args_invertidos.reserve(static_cast<size_t>(arg_slots));
     for (int i = 0; i < arg_slots; ++i) {
-        (void)ctx.pop();
+        args_invertidos.push_back(ctx.pop());
         if (ctx.erro_execucao) return;
     }
 
-    /*std::cout << "[invokestatic #" << idx << "] "
-              << classe_nome << "." << nome_metodo << descritor << "\n";*/
+    ClassFile* classe_alvo = buscar_classe(classe_nome);
+    if (classe_alvo) {
+        invocar_frame_metodo(ctx, classe_alvo, nome_metodo, descritor, 0, args_invertidos, false);
+        return;
+    }
 
     empilhar_retorno_simbolico(ctx, descritor, INT32_C(0));
 }
+
 // Byte 0xB9: invokeinterface - Chamada de metodo de interface (4 bytes de operandos)
 template <typename Context>
 inline void invokeinterface_JVM(Context& ctx) {
@@ -2647,6 +2752,7 @@ inline void invokeinterface_JVM(Context& ctx) {
 
     executar_chamada_de_instancia(ctx, "invokeinterface", idx, classe_nome, nome_metodo, descritor);
 }
+
 // Byte 0xBA: invokedynamic - Call site dinamico (4 bytes de operandos, sem objectref obrigatorio)
 template <typename Context>
 inline void invokedynamic_JVM(Context& ctx) {
@@ -2667,7 +2773,7 @@ inline void invokedynamic_JVM(Context& ctx) {
     }
 
     int arg_slots = contar_slots_argumentos(descritor);
-    if (ctx.size() < arg_slots) {
+    if (ctx.size() < static_cast<size_t>(arg_slots)) {
         std::cerr << "Erro: pilha insuficiente para argumentos em invokedynamic no PC="
                   << ctx.pc << "\n";
         ctx.erro_execucao = true;
@@ -2679,21 +2785,18 @@ inline void invokedynamic_JVM(Context& ctx) {
         if (ctx.erro_execucao) return;
     }
 
-    /*std::cout << "[invokedynamic #" << idx << "] " << bootstrap_info << " -> "
-              << nome_metodo << descritor << "\n";*/
-
     empilhar_retorno_simbolico(ctx, descritor, INT32_C(0));
 }
+
 // Auxiliar interno para gerar uma referencia simbolica nao-nula enquanto o Heap real nao existe
 template <typename Context>
 inline int32_t alocar_ref_simbolica(Context& ctx, uint32_t seed) {
     (void)ctx;
-    //std::cout << seed;
     int32_t ref = static_cast<int32_t>((seed & 0x7FFFFFFFu) + 1u);
     return (ref == 0) ? INT32_C(1) : ref;
 }
-// Byte 0xBB: new - Instancia um objeto de uma classe do Constant Pool (2 bytes de indice)
-// Nao chama <init>; apenas aloca e empilha a referencia do objeto nao inicializado.
+
+// Byte 0xBB: new - Instancia um objeto real na Heap e carrega a classe via Ligador
 template <typename Context>
 inline void new_obj(Context& ctx) {
     if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size() || !ctx.classe) {
@@ -2714,7 +2817,7 @@ inline void new_obj(Context& ctx) {
     }
 
     const auto& entry = cp[cp_index];
-    if (entry.tag != 7) { // CONSTANT_Class
+    if (entry.tag != 7) {
         std::cerr << "Erro: entrada #" << cp_index << " em new nao e CONSTANT_Class (tag="
                   << static_cast<int>(entry.tag) << ")\n";
         ctx.erro_execucao = true;
@@ -2722,11 +2825,23 @@ inline void new_obj(Context& ctx) {
     }
 
     std::string nome_classe = resolver_cp_string(cp, entry.index1);
-    //std::cout << "[new #" << cp_index << "] Classe: " << nome_classe << "\n";
 
-    // TODO: substituir pela referencia real alocada no Heap quando o Heap existir
-    ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(cp_index) * 16u + ctx.pc));
+    if (nome_classe.find("java/") == 0 || nome_classe.find("sun/") == 0) {
+        ctx.push(alocar_objeto_heap(nullptr));
+        return;
+    }
+
+    ClassFile* target_class = buscar_classe(nome_classe);
+    if (!target_class) {
+        std::cerr << "Erro: NoClassDefFoundError em new: " << nome_classe << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t obj_ref = alocar_objeto_heap(target_class);
+    ctx.push(obj_ref);
 }
+
 // Byte 0xBC: newarray - Aloca array de tipo primitivo (1 byte atype + count na pilha)
 template <typename Context>
 inline void newarray(Context& ctx) {
@@ -2756,25 +2871,22 @@ inline void newarray(Context& ctx) {
 
     const char* tipo_nome = "desconhecido";
     switch (atype) {
-        case 4:  tipo_nome = "boolean"; break; // T_BOOLEAN
-        case 5:  tipo_nome = "char";    break; // T_CHAR
-        case 6:  tipo_nome = "float";   break; // T_FLOAT
-        case 7:  tipo_nome = "double";  break; // T_DOUBLE
-        case 8:  tipo_nome = "byte";    break; // T_BYTE
-        case 9:  tipo_nome = "short";   break; // T_SHORT
-        case 10: tipo_nome = "int";     break; // T_INT
-        case 11: tipo_nome = "long";    break; // T_LONG
+        case 4:  tipo_nome = "boolean"; break;
+        case 5:  tipo_nome = "char";    break;
+        case 6:  tipo_nome = "float";   break;
+        case 7:  tipo_nome = "double";  break;
+        case 8:  tipo_nome = "byte";    break;
+        case 9:  tipo_nome = "short";   break;
+        case 10: tipo_nome = "int";     break;
+        case 11: tipo_nome = "long";    break;
         default:
             std::cerr << "Erro: atype invalido em newarray (" << static_cast<int>(atype)
                       << ") no PC=" << ctx.pc << "\n";
             ctx.erro_execucao = true;
             return;
     }
+    (void)tipo_nome;
 
-    /*std::cout << "[newarray] tipo=" << tipo_nome << " (atype=" << static_cast<int>(atype)
-              << "), tamanho=" << count << "\n";*/
-
-    // TODO: alocar array primitivo de tamanho `count` no Heap e empilhar sua referencia
     ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(atype) * 1024u + static_cast<uint32_t>(count)));
 }
 // Byte 0xBD: anewarray - Aloca array de referencias de objetos/arrays (2 bytes de indice + count na pilha)
@@ -2815,10 +2927,8 @@ inline void anewarray(Context& ctx) {
     }
 
     std::string nome_elemento = resolver_cp_string(cp, cp[cp_index].index1);
-    /*std::cout << "[anewarray #" << cp_index << "] elemento=" << nome_elemento
-              << ", tamanho=" << count << "\n";*/
+    (void)nome_elemento;
 
-    // TODO: alocar array de referencias de tamanho `count` no Heap e empilhar sua referencia
     ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(cp_index) * 256u + static_cast<uint32_t>(count)));
 }
 // Byte 0xBE: arraylength - Desempilha arrayref e empilha o tamanho do array (int >= 0)
@@ -2839,9 +2949,7 @@ inline void arraylength(Context& ctx) {
         return;
     }
 
-    // TODO: ler o tamanho real do array em heap[arrayref].size() quando o Heap existir
     int32_t length = INT32_C(0);
-    //std::cout << "[arraylength] arrayref=" << arrayref << " -> length=" << length << "\n";
     ctx.push(length);
 }
 // Byte 0xBF: athrow - Desempilha referencia de excecao e lanca/propaga a excecao
@@ -2863,8 +2971,6 @@ inline void athrow(Context& ctx) {
         return;
     }
 
-    // TODO: quando houver exception_table no metodo, procurar handler compativel;
-    // se nao houver (ou ainda sem tabela de excecoes), limpa a pilha e encerra com erro.
     while (!ctx.empty() && !ctx.erro_execucao) {
         (void)ctx.pop();
     }
@@ -2875,7 +2981,6 @@ inline void athrow(Context& ctx) {
     ctx.erro_execucao = true;
 }
 // Byte 0xC0: checkcast - Verifica se objectref (no topo) e compativel com o tipo do CP.
-// Na JVM, nao remove objectref da pilha (apenas lanca ClassCastException se falhar).
 template <typename Context>
 inline void checkcast(Context& ctx) {
     if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size() || !ctx.classe) {
@@ -2904,18 +3009,13 @@ inline void checkcast(Context& ctx) {
 
     int32_t obj_ref = ctx.top();
     std::string tipo_alvo = resolver_cp_string(cp, cp[cp_index].index1);
+    (void)tipo_alvo;
 
-    // Em Java, null passa no checkcast sem erro
     if (obj_ref == 0) {
         return;
     }
-
-    // TODO: validar tipo real de obj_ref no Heap contra tipo_alvo (ClassCastException se incompativel)
-    /*std::cout << "[checkcast #" << cp_index << "] ref=" << obj_ref
-              << " como " << tipo_alvo << "\n";*/
 }
 // Byte 0xC1: instanceof - Desempilha objectref e empilha 1 (true) ou 0 (false).
-// Se objectref == 0 (null), empilha 0 sem erro.
 template <typename Context>
 inline void instanceof_JVM(Context& ctx) {
     if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size() || !ctx.classe) {
@@ -2951,9 +3051,7 @@ inline void instanceof_JVM(Context& ctx) {
     }
 
     std::string tipo_alvo = resolver_cp_string(cp, cp[cp_index].index1);
-    // TODO: verificar no Heap se obj_ref e instancia de tipo_alvo
-    /*std::cout << "[instanceof #" << cp_index << "] ref=" << obj_ref
-              << " instanceof " << tipo_alvo << "\n";*/
+    (void)tipo_alvo;
     ctx.push(INT32_C(1));
 }
 // Byte 0xC2: monitorenter - Adquire monitor de objectref (lanca NullPointerException se 0)
@@ -2973,8 +3071,6 @@ inline void monitorenter(Context& ctx) {
         ctx.erro_execucao = true;
         return;
     }
-
-    //std::cout << "[monitorenter] lock em ref=" << obj_ref << "\n";
 }
 // Byte 0xC3: monitorexit - Libera monitor de objectref (lanca NullPointerException se 0)
 template <typename Context>
@@ -2993,8 +3089,6 @@ inline void monitorexit(Context& ctx) {
         ctx.erro_execucao = true;
         return;
     }
-
-    //std::cout << "[monitorexit] unlock em ref=" << obj_ref << "\n";
 }
 // Byte 0xC4: wide - Estende indice de variavel local para 16 bits (e constante para 16 bits em iinc)
 template <typename Context>
@@ -3009,7 +3103,6 @@ inline void wide(Context& ctx) {
 
     uint8_t sub_op = ctx.code[ctx.pc++];
 
-    // Caso especial: wide iinc (0x84) -> indexbyte1, indexbyte2, constbyte1, constbyte2
     if (sub_op == 0x84) {
         if (static_cast<size_t>(ctx.pc) + 3 >= ctx.code.size()) {
             std::cerr << "Erro: wide iinc truncado no PC=" << base_pc << "\n";
@@ -3032,9 +3125,6 @@ inline void wide(Context& ctx) {
         return;
     }
 
-    // Demais sub-opcodes com indice de 2 bytes:
-    // iload(0x15), fload(0x17), aload(0x19), lload(0x16), dload(0x18),
-    // istore(0x36), fstore(0x38), astore(0x3A), lstore(0x37), dstore(0x39), ret(0xA9)
     if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size()) {
         std::cerr << "Erro: wide sem indice de 2 bytes no PC=" << base_pc << "\n";
         ctx.erro_execucao = true;
@@ -3054,14 +3144,14 @@ inline void wide(Context& ctx) {
     }
 
     switch (sub_op) {
-        case 0x15: // iload
-        case 0x17: // fload
-        case 0x19: // aload
+        case 0x15:
+        case 0x17:
+        case 0x19:
             ctx.push(ctx.locais[idx]);
             break;
 
-        case 0x16: // lload (2 slots: high depois low)
-        case 0x18: // dload (2 slots: high depois low)
+        case 0x16:
+        case 0x18:
             if (static_cast<size_t>(idx) + 1 >= ctx.locais.size()) {
                 std::cerr << "Erro: indice local de 2 slots fora dos limites em wide load\n";
                 ctx.erro_execucao = true;
@@ -3071,9 +3161,9 @@ inline void wide(Context& ctx) {
             ctx.push(ctx.locais[idx + 1]);
             break;
 
-        case 0x36: // istore
-        case 0x38: // fstore
-        case 0x3A: // astore
+        case 0x36:
+        case 0x38:
+        case 0x3A:
             if (ctx.empty()) {
                 std::cerr << "Erro: pilha vazia em wide store\n";
                 ctx.erro_execucao = true;
@@ -3082,18 +3172,18 @@ inline void wide(Context& ctx) {
             ctx.locais[idx] = ctx.pop();
             break;
 
-        case 0x37: // lstore (2 slots: topo e low, proximo e high)
-        case 0x39: // dstore
+        case 0x37:
+        case 0x39:
             if (ctx.size() < 2 || static_cast<size_t>(idx) + 1 >= ctx.locais.size()) {
                 std::cerr << "Erro: pilha ou variaveis locais insuficientes em wide store 2 slots\n";
                 ctx.erro_execucao = true;
                 return;
             }
-            ctx.locais[idx + 1] = ctx.pop(); // low
-            ctx.locais[idx]     = ctx.pop(); // high
+            ctx.locais[idx + 1] = ctx.pop();
+            ctx.locais[idx]     = ctx.pop();
             break;
 
-        case 0xA9: { // ret
+        case 0xA9: {
             int32_t addr = ctx.locais[idx];
             if (addr < 0 || static_cast<size_t>(addr) >= ctx.code.size()) {
                 std::cerr << "Erro: endereco invalido em wide ret: " << addr << "\n";
@@ -3139,7 +3229,7 @@ inline void multianewarray(Context& ctx) {
         return;
     }
 
-    if (ctx.size() < static_cast<int>(dimensions)) {
+    if (ctx.size() < static_cast<size_t>(dimensions)) {
         std::cerr << "Erro: pilha insuficiente para " << static_cast<int>(dimensions)
                   << " dimensoes em multianewarray\n";
         ctx.erro_execucao = true;
@@ -3147,7 +3237,6 @@ inline void multianewarray(Context& ctx) {
     }
 
     std::vector<int32_t> contagens(dimensions, 0);
-    // Na pilha, count[dimensions - 1] esta no topo e count[0] esta mais abaixo
     for (int i = static_cast<int>(dimensions) - 1; i >= 0; --i) {
         contagens[static_cast<size_t>(i)] = ctx.pop();
         if (ctx.erro_execucao) return;
@@ -3160,10 +3249,8 @@ inline void multianewarray(Context& ctx) {
     }
 
     std::string tipo_array = resolver_cp_string(cp, cp[cp_index].index1);
-    /*std::cout << "[multianewarray #" << cp_index << "] tipo=" << tipo_array
-              << ", dims=" << static_cast<int>(dimensions) << "\n";*/
+    (void)tipo_array;
 
-    // TODO: alocar estrutura multidimensional no Heap quando o Heap existir
     ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(cp_index) * 512u + dimensions));
 }
 // Byte 0xC6: ifnull - Desvia se referencia no topo da pilha for 0 (null)
@@ -3268,7 +3355,6 @@ inline void jsr_w(Context& ctx) {
     int32_t branch = ler_i32_be(ctx.code, ctx.pc);
     ctx.pc += 4;
 
-    // Endereco da proxima instrucao apos jsr_w (opcode de 1 byte + offset de 4 bytes)
     uint32_t retorno_pc = base_pc + 5u;
     ctx.push(static_cast<int32_t>(retorno_pc));
     if (ctx.erro_execucao) return;
@@ -3305,7 +3391,7 @@ inline void impdep2_JVM(Context& ctx) {
               << base_pc << "\n";
     ctx.erro_execucao = true;
 }
-// Byte 0xCC: impdep2 - Opcode reservado dependente da implementacao na JVM
+// Byte 0xCD..0xFF: opcodes nao implementados
 template <typename Context>
 inline void no_implementation(Context& ctx) {
     uint32_t base_pc = (ctx.pc > 0) ? (ctx.pc - 1) : 0;
@@ -3314,7 +3400,6 @@ inline void no_implementation(Context& ctx) {
 }
 
 /*======TABELA HASH FUNÇÕES BYTECODE=====*/
-// Tabela hash parametrizada pelo tipo Context (instanciada no main.cpp)
 template <typename Context>
 inline const std::unordered_map<uint8_t, void (*)(Context&)>& get_instruction() {
     typedef void (*OperationFunc)(Context&);
@@ -3509,7 +3594,7 @@ inline const std::unordered_map<uint8_t, void (*)(Context&)>& get_instruction() 
         map[0xA5] = if_acmpeq<Context>;
         map[0xA6] = if_acmpne<Context>;
 
-        map[0xA7] = goto_JVM<Context>;       
+        map[0xA7] = goto_JVM<Context>;
         map[0xA8] = jsr<Context>;
         map[0xA9] = ret<Context>;
         map[0xAA] = tableswitch<Context>;
@@ -3553,80 +3638,13 @@ inline const std::unordered_map<uint8_t, void (*)(Context&)>& get_instruction() 
         map[0xCB] = impdep1_JVM<Context>;
         map[0xCC] = impdep2_JVM<Context>;
 
-        map[0xCD] = no_implementation<Context>;
-        map[0xCE] = no_implementation<Context>;
-        map[0xCF] = no_implementation<Context>;
-        map[0xD0] = no_implementation<Context>;
-        map[0xD1] = no_implementation<Context>;
-        map[0xD2] = no_implementation<Context>;
-        map[0xD3] = no_implementation<Context>;
-        map[0xD4] = no_implementation<Context>;
-        map[0xD5] = no_implementation<Context>;
-        map[0xD6] = no_implementation<Context>;
-        map[0xD7] = no_implementation<Context>;
-        map[0xD8] = no_implementation<Context>;
-        map[0xD9] = no_implementation<Context>;
-        map[0xDA] = no_implementation<Context>;
-        map[0xDB] = no_implementation<Context>;
-        map[0xDC] = no_implementation<Context>;
-        map[0xDD] = no_implementation<Context>;
-        map[0xDE] = no_implementation<Context>;
-        map[0xDF] = no_implementation<Context>;
-        map[0xE0] = no_implementation<Context>;
-        map[0xE1] = no_implementation<Context>;
-        map[0xE2] = no_implementation<Context>;
-        map[0xE3] = no_implementation<Context>;
-        map[0xE4] = no_implementation<Context>;
-        map[0xE5] = no_implementation<Context>;
-        map[0xE6] = no_implementation<Context>;
-        map[0xE7] = no_implementation<Context>;
-        map[0xE8] = no_implementation<Context>;
-        map[0xE9] = no_implementation<Context>;
-        map[0xEA] = no_implementation<Context>;
-        map[0xEB] = no_implementation<Context>;
-        map[0xEC] = no_implementation<Context>;
-        map[0xED] = no_implementation<Context>;
-        map[0xEE] = no_implementation<Context>;
-        map[0xEF] = no_implementation<Context>;
-        map[0xF0] = no_implementation<Context>;
-        map[0xF1] = no_implementation<Context>;
-        map[0xF2] = no_implementation<Context>;
-        map[0xF3] = no_implementation<Context>;
-        map[0xF4] = no_implementation<Context>;
-        map[0xF5] = no_implementation<Context>;
-        map[0xF6] = no_implementation<Context>;
-        map[0xF7] = no_implementation<Context>;
-        map[0xF8] = no_implementation<Context>;
-        map[0xF9] = no_implementation<Context>;
-        map[0xFA] = no_implementation<Context>;
-        map[0xFB] = no_implementation<Context>;
-        map[0xFC] = no_implementation<Context>;
-        map[0xFD] = no_implementation<Context>;
-        map[0xFE] = no_implementation<Context>;
-        map[0xFF] = no_implementation<Context>;
-        // END OF FILE
+        for (int op = 0xCD; op <= 0xFF; ++op) {
+            map[static_cast<uint8_t>(op)] = no_implementation<Context>;
+        }
 
         return map;
     }();
     return BYTECODE;
 }
-
-/*================================================*/
-/*            Comentários Auxiliares              */
-/*                                                */
-/* Descricao do Desacoplamento (TMP.h):           */
-/*                                                */
-/* - Templates (typename Context): Eliminam a     */
-/*   dependencia direta de "METODOS.h" neste      */
-/*   cabecalho, permitindo que as inclusoes sejam */
-/*   gerenciadas livremente apenas no main.cpp.   */
-/* - Instanciacao Tardía: O compilador resolve os */
-/*   ponteiros de funcao (void (*)(Context&)) no  */
-/*   momento em que get_instruction<VMContext>()  */
-/*   e invocado no codigo principal.              */
-/*================================================*/
-
-
-/*!!!Assinado Por CLSP & Cruzeirão Prof. M. Ladeira!!!*/
 
 #endif

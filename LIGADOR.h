@@ -142,6 +142,24 @@ inline std::string obter_diretorio_base_fixo() {
     return obter_config_caminho().diretorio_base;
 }
 
+inline void exibir_info_classe(const ClassFile* ptr) {
+    if (ptr == nullptr) {
+        std::cout << "[Ponteiro de classe nulo]\n";
+        return;
+    }
+
+    std::cout << "========================================\n";
+    std::cout << "Diretorio base:   " << (obter_diretorio_base_fixo().empty() ? "(atual)" : obter_diretorio_base_fixo()) << "\n";
+    std::cout << "Endereco HEAP:    " << ptr << "\n";
+    std::cout << "Classe carregada: " << ptr->this_class_name << "\n";
+    std::cout << "Superclasse:      " << ptr->super_class_name << "\n";
+    std::cout << "Versao Java:      " << (ptr->major_version - 44) << "\n";
+    std::cout << "Entradas CP:      " << (ptr->constant_pool_count - 1) << "\n";
+    std::cout << "Metodos:          " << ptr->methods.size() << "\n";
+    std::cout << "========================================\n";
+}
+
+
 /*==================================================*/
 /*   3. PARTE 2: RESOLVER VIA CONSTANT POOL + DIR   */
 /*==================================================*/
@@ -225,12 +243,19 @@ inline ClassFile* buscar_classe(const std::string& nome_cp_bruto) {
     }
 
     // 2. Carrega do disco usando o diretorio fixo + nome do Constant Pool
+    
+    std::cout << "LOADERING" << "\n";
+
     std::string caminho_arquivo = resolver_caminho_arquivo_cp(chave);
     ClassFile classe = carregar_classe(caminho_arquivo);
     if (!classe.carregado) {
         std::cerr << "Erro: Nao foi possivel carregar a classe '" << chave
                   << "' a partir de '" << caminho_arquivo << "'\n";
         return nullptr;
+    }else{
+        std::cout << "LOADED" << "\n";
+        exibir_info_classe(&classe);
+        std::cout << "\n";
     }
 
     // Indexa pela chave do Constant Pool e tambem por this_class_name se diferir
@@ -247,21 +272,5 @@ inline ClassFile* buscar_classe(const std::string& nome_cp_bruto) {
     return ponteiro_retorno;
 }
 
-inline void exibir_info_classe(const ClassFile* ptr) {
-    if (ptr == nullptr) {
-        std::cout << "[Ponteiro de classe nulo]\n";
-        return;
-    }
-
-    std::cout << "========================================\n";
-    std::cout << "Diretorio base:   " << (obter_diretorio_base_fixo().empty() ? "(atual)" : obter_diretorio_base_fixo()) << "\n";
-    std::cout << "Endereco HEAP:    " << ptr << "\n";
-    std::cout << "Classe carregada: " << ptr->this_class_name << "\n";
-    std::cout << "Superclasse:      " << ptr->super_class_name << "\n";
-    std::cout << "Versao Java:      " << (ptr->major_version - 44) << "\n";
-    std::cout << "Entradas CP:      " << (ptr->constant_pool_count - 1) << "\n";
-    std::cout << "Metodos:          " << ptr->methods.size() << "\n";
-    std::cout << "========================================\n";
-}
 
 #endif // LIGADOR_H
