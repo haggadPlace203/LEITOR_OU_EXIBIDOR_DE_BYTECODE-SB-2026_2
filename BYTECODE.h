@@ -2524,7 +2524,9 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
     }
 
     for (int i = 0; i < arg_slots; ++i) {
-        args_invertidos.push_back(ctx.pop());
+        int32_t tmp = ctx.pop();
+        std::cout << "LINE 2527 => " << tmp << "\n";
+        args_invertidos.push_back(tmp);
         if (ctx.erro_execucao) return;
     }
 
@@ -2549,6 +2551,31 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
         } else if (nome_metodo == "print") {
             std::cout << "System.out => " << valor << "\n";
         }
+        return;
+    }else if (classe_nome == "java/io/PrintStream" && descritor == "(Ljava/lang/String;)V" && !args_invertidos.empty()) {
+        
+        int32_t valor = INT32_C(-1);
+        const auto& cp = ctx.classe->constant_pool;
+
+        std::cout << "==========DEBUGS ON THE TABLE===========" << "\n";
+        
+        std::cout << "ARG-SLOTS = " << static_cast<int>(arg_slots) << "\n";
+        std::cout << "ARGS = ";
+        for (int m = 0; m < arg_slots; m++) {
+            std::cout << args_invertidos[m] << "\n";
+            std::cout << "CP-TAG = " << static_cast<int>(cp[args_invertidos[m]].tag) << "\n";
+            std::cout << "CP = #" << static_cast<int>(cp[args_invertidos[m]].index1) << "\n";
+            std::cout << "UTF-8 = " << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "\n";
+            if (nome_metodo == "println") {
+                std::cout << "System.out => {" << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "}{0X0A = nl}" << "\n";
+            } else if (nome_metodo == "print") {
+                std::cout << "System.out => {" << cp[static_cast<int>(cp[args_invertidos[m]].index1)].utf8_str << "}\n";
+            }
+        }
+        std::cout << std::endl;
+
+        std::cout << "==========AND FINE TO HOLLOWKNIGHT======" << "\n";
+
         return;
     }
 
