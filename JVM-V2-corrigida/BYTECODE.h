@@ -2371,7 +2371,7 @@ inline void getstatic_JVM(Context& ctx) {
     uint16_t idx = 0;
     std::string classe_nome, nome_campo, descritor; 
     if (!extrair_ref_cp(ctx, "getstatic", idx, classe_nome, nome_campo, descritor)) return;
-    std::cout << "L2374 = " << descritor << "\n";
+    //std::cout << "L2374 = " << descritor << "\n";
     empilhar_retorno_simbolico(ctx, descritor.empty() ? "L" : descritor, INT32_C(-1));
 }
 
@@ -2395,6 +2395,56 @@ inline void putstatic_JVM(Context& ctx) {
     }
 }
 
+// Byte 0xB4: getfield - Substitui objectref do topo pelo valor do campo de instancia
+template <typename Context>
+inline void getfield_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_campo, descritor; //std::cout << descritor;
+    if (!extrair_ref_cp(ctx, "getfield", idx, classe_nome, nome_campo, descritor)) return;
+
+    if (ctx.size() < 1) {
+        std::cerr << "Erro: pilha vazia em getfield no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t obj_ref = ctx.pop(); std::cout << "AQUI" << obj_ref;
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em getfield ("
+                  << classe_nome << "." << nome_campo << descritor
+                  << ") no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    auto& heap = obter_heap_objetos();
+    auto it = heap.find(obj_ref);
+    std::string chave = nome_campo + ":" + descritor;
+
+    if (it != heap.end()) {
+        if (descritor_e_64bits(descritor)) {
+            auto it_h = it->second.campos.find(chave);
+            auto it_l = it->second.campos.find(chave + "_low");
+            int32_t high = (it_h != it->second.campos.end()) ? it_h->second : INT32_C(0);
+            int32_t low  = (it_l != it->second.campos.end()) ? it_l->second : INT32_C(0);
+            ctx.push(high);
+            ctx.push(low);
+            return;
+        } else {
+            auto it_v = it->second.campos.find(chave);
+            int32_t val = (it_v != it->second.campos.end()) ? it_v->second : INT32_C(0);
+            ctx.push(val);
+            return;
+        }
+    }
+
+    empilhar_retorno_simbolico(ctx, descritor.empty() ? "I" : descritor, INT32_C(0));
+}
+
+
+/*
 // Byte 0xB4: getfield - Substitui objectref do topo pelo valor do campo de instancia
 template <typename Context>
 inline void getfield_JVM(Context& ctx) {
@@ -2438,7 +2488,7 @@ inline void getfield_JVM(Context& ctx) {
     }
 
     empilhar_retorno_simbolico(ctx, descritor.empty() ? "I" : descritor, INT32_C(0));
-}
+}*/
 
 // Byte 0xB5: putfield - Grava valor em campo de instancia de objectref
 template <typename Context>
@@ -2597,12 +2647,12 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
     }
 
     
-    std::cout << "L2600 = " << ctx.topo_pilha << "\n";
+    /*std::cout << "L2600 = " << ctx.topo_pilha << "\n";
     std::cout << "L2601 = [";
     for(int m = 0;m <= ctx.pilha.size();m++){
         std::cout << ctx.pilha[m] << " ";
     }
-    std::cout << "]\n";
+    std::cout << "]\n";*/
 
     int32_t obj_ref = ctx.pop();
     if (ctx.erro_execucao) return;
@@ -2891,7 +2941,7 @@ inline void invokespecial_JVM(Context& ctx) {
     }
 
     ClassFile* classe_alvo = buscar_classe(classe_nome);
-    std::cout << "L2700 = " << classe_nome << "\n";
+    //std::cout << "L2944 = " << classe_nome << "\n";
     if (!classe_alvo) {
         std::cerr << "Erro: classe nao encontrada em invokespecial: " << classe_nome << "\n";
         ctx.erro_execucao = true;
@@ -3087,7 +3137,7 @@ inline void new_obj(Context& ctx) {
         return;
     }
 
-    std::cout << "L2850 = " << target_class << " | idx=" << idx_alocado << "\n";
+    //std::cout << "L3140 = " << target_class << " | idx=" << idx_alocado << "\n";
     ctx.push(idx_alocado);
 }
 
