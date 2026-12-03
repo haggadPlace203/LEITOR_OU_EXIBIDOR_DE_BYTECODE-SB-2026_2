@@ -2570,19 +2570,6 @@ inline void invocar_frame_metodo(Context& ctx_chamador,
             ctx_chamador.push(novo_frame.retorno_low);
         }
     }
-    if (novo_frame.erro_execucao) {
-        ctx_chamador.erro_execucao = true;
-        return;
-    }
-
-    if (!descritor_e_void(descritor)) {
-        if (descritor_e_64bits(descritor)) {
-            ctx_chamador.push(novo_frame.retorno_high);
-            ctx_chamador.push(novo_frame.retorno_low);
-        } else {
-            ctx_chamador.push(novo_frame.retorno_low);
-        }
-    }
 }
 
 // Auxiliar comum para chamadas com objectref (invokevirtual, invokeinterface)
