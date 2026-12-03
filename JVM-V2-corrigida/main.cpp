@@ -28,14 +28,14 @@ void executar_frame(VMContext& ctx) {
         std::cout << "PC: " << std::dec << std::setw(4) << std::setfill('0') << (ctx.pc - 1)
                   << " | Opcode: 0x" << std::hex << std::uppercase << std::setw(2) << std::setfill('0') 
                   << static_cast<int>(opcode) << std::dec << " | PILHA = [";
-        for (int m = 0; m < static_cast<int>(ctx.pilha.size()); m++) {
+        /*for (int m = 0; m < static_cast<int>(ctx.pilha.size()); m++) {
             std::cout << ctx.pilha[m] << " ";
         }
         std::cout << "] | LOCAIS = [";
         for (int m = 0; m < static_cast<int>(ctx.locais.size()); m++) {
             std::cout << ctx.locais[m] << " ";
         }
-        std::cout << "] | TOPO = " << ctx.topo_pilha;
+        std::cout << "] | TOPO = " << ctx.topo_pilha;*/
         std::cout << "\n";
 
         auto it = tabela_opcodes.find(opcode);
@@ -87,6 +87,9 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     //exibir_info_classe(main_class);
+    for (int m = 0; m < static_cast<int>(main_class->constant_pool.size()); m++) {
+        std::cout << main_class->constant_pool[m].tag << " ";
+    }
 
     const MethodInfo* metodo_main = main_class->buscar_main();
     if (metodo_main == nullptr || !metodo_main->code_attr.has_code) {
