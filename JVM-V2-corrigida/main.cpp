@@ -20,23 +20,45 @@
 namespace {
 void executar_frame(VMContext& ctx) {
     const auto& tabela_opcodes = get_instruction<VMContext>();
+    std::cout << "==========METODO " << ctx.dispatcher_frame << " INICIADO===========\n";
     
     while (ctx.pc < ctx.code.size() && !ctx.erro_execucao) {
         uint8_t opcode = ctx.code[ctx.pc++];
         
         // Print do PC (antes do incremento) e do Opcode em hexadecimal
-        std::cout << "PC: " << std::dec << std::setw(4) << std::setfill('0') << (ctx.pc - 1)
+        /*std::cout << "PC: " << std::dec << std::setw(4) << std::setfill('0') << (ctx.pc - 1)
                   << " | Opcode: 0x" << std::hex << std::uppercase << std::setw(2) << std::setfill('0') 
                   << static_cast<int>(opcode) << std::dec << " | PILHA = [";
         for (int m = 0; m < static_cast<int>(ctx.pilha.size()); m++) {
             std::cout << ctx.pilha[m] << " ";
-        }/*
+        }
         std::cout << "] | LOCAIS = [";
         for (int m = 0; m < static_cast<int>(ctx.locais.size()); m++) {
             std::cout << ctx.locais[m] << " ";
         }
-        std::cout << "] | TOPO = " << ctx.topo_pilha;*/
-        std::cout << "\n";
+        std::cout << "] | TOPO = " << ctx.topo_pilha;
+        std::cout << "\n";*/
+
+        std::cout << " PC: 0x" << std::hex << std::uppercase << std::setw(4) << std::setfill('0') << (ctx.pc - 1)
+          << " | Opcode: 0x" << std::setw(2) << std::setfill('0') << static_cast<int>(opcode) 
+          << "\n";//" | PILHA = [";
+
+        /*for (size_t m = 0; m < ctx.pilha.size(); m++) {
+            std::cout << "0x" << std::setw(8) << std::setfill('0') << static_cast<uint32_t>(ctx.pilha[m])
+                    << (m + 1 < ctx.pilha.size() ? ", " : "");
+        }
+
+        std::cout << "] | LOCAIS = [";
+
+        for (size_t m = 0; m < ctx.locais.size(); m++) {
+            std::cout << "0x" << std::setw(8) << std::setfill('0') << static_cast<uint32_t>(ctx.locais[m])
+                    << (m + 1 < ctx.locais.size() ? ", " : "");
+        }
+
+        std::cout << "] | TOPO = " << std::dec << ctx.topo_pilha << "\n";*/
+
+
+        
 
         auto it = tabela_opcodes.find(opcode);
         if (it == tabela_opcodes.end()) {
@@ -87,8 +109,20 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     //exibir_info_classe(main_class);
+    
+    std::cout << "==========CONSTANT POOL===========\n";
+    std::cout << " CP[#XXX] = TAG   IDX1   IDX2  REFKD   BYVAL        LBVAL         UTF8 \n";
     for (int m = 0; m < static_cast<int>(main_class->constant_pool.size()); m++) {
-        std::cout << main_class->constant_pool[m].tag << " ";
+        std::cout << std::dec << " CP[#" << std::setw(3) << std::setfill('0') << m << "] = "
+          << "0x" << std::hex << std::uppercase 
+          << std::setw(2) << std::setfill('0') << (int)main_class->constant_pool[m].tag << " "
+          << "0x" << std::setw(4) << std::setfill('0') << main_class->constant_pool[m].index1 << " "
+          << "0x" << std::setw(4) << std::setfill('0') << main_class->constant_pool[m].index2 << " "
+          << "0x" << std::setw(2) << std::setfill('0') << (int)main_class->constant_pool[m].ref_kind << " "
+          << "0x" << std::setw(8) << std::setfill('0') << main_class->constant_pool[m].bytes_val << " "
+          << "0x" << std::setw(16) << std::setfill('0') << main_class->constant_pool[m].long_bytes_val << " "
+          << std::dec << '"' << main_class->constant_pool[m].utf8_str << '"'
+          << "\n";
     }
 
     const MethodInfo* metodo_main = main_class->buscar_main();
