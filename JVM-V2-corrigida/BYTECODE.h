@@ -2369,9 +2369,9 @@ inline void empilhar_retorno_simbolico(Context& ctx, const std::string& descrito
 template <typename Context>
 inline void getstatic_JVM(Context& ctx) {
     uint16_t idx = 0;
-    std::string classe_nome, nome_campo, descritor;
+    std::string classe_nome, nome_campo, descritor; 
     if (!extrair_ref_cp(ctx, "getstatic", idx, classe_nome, nome_campo, descritor)) return;
-
+    std::cout << "L2374 = " << descritor << "\n";
     empilhar_retorno_simbolico(ctx, descritor.empty() ? "L" : descritor, INT32_C(-1));
 }
 
@@ -2570,6 +2570,19 @@ inline void invocar_frame_metodo(Context& ctx_chamador,
             ctx_chamador.push(novo_frame.retorno_low);
         }
     }
+    if (novo_frame.erro_execucao) {
+        ctx_chamador.erro_execucao = true;
+        return;
+    }
+
+    if (!descritor_e_void(descritor)) {
+        if (descritor_e_64bits(descritor)) {
+            ctx_chamador.push(novo_frame.retorno_high);
+            ctx_chamador.push(novo_frame.retorno_low);
+        } else {
+            ctx_chamador.push(novo_frame.retorno_low);
+        }
+    }
 }
 
 // Auxiliar comum para chamadas com objectref (invokevirtual, invokeinterface)
@@ -2596,10 +2609,19 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
         if (ctx.erro_execucao) return;
     }
 
+    
+    std::cout << "L2600 = " << ctx.topo_pilha << "\n";
+    std::cout << "L2601 = [";
+    for(int m = 0;m <= ctx.pilha.size();m++){
+        std::cout << ctx.pilha[m] << " ";
+    }
+    std::cout << "]\n";
+
     int32_t obj_ref = ctx.pop();
     if (ctx.erro_execucao) return;
 
     if (obj_ref == 0) {
+        //std::cout << "L2603 => AQUI\n";
         std::cerr << "Erro: NullPointerException em " << mnemonico << " ("
                   << classe_nome << "." << nome_metodo << descritor << ")\n";
         ctx.erro_execucao = true;
@@ -2609,9 +2631,9 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
     if (classe_nome == "java/io/PrintStream" && descritor == "(I)V" && !args_invertidos.empty()) {
         int32_t valor = args_invertidos[0];
         if (nome_metodo == "println") {
-            std::cout << "System.out => " << valor << "\n";
+            std::cout << "System.out => {" << valor << "@0X0A@}\n";
         } else if (nome_metodo == "print") {
-            std::cout << "System.out => " << valor << "\n";
+            std::cout << "System.out => {" << valor << "}\n";
         }
         return;
     } else if (classe_nome == "java/io/PrintStream" && descritor == "(Ljava/lang/String;)V" && !args_invertidos.empty()) {
@@ -2620,9 +2642,9 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
             uint32_t cp_str_idx = static_cast<uint32_t>(args_invertidos[static_cast<size_t>(m)]);
             if (cp_str_idx < cp.size() && cp[cp_str_idx].index1 < cp.size()) {
                 if (nome_metodo == "println") {
-                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << "}{0X0A = nl}";
+                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << "@0X0A@}\n";
                 } else if (nome_metodo == "print") {
-                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << "}";
+                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << "}\n";
                 }
             } else {
                 std::cout << "System.out => [String ref=" << args_invertidos[static_cast<size_t>(m)] << "]";
@@ -2632,26 +2654,220 @@ inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, u
         return;
     }
 
-    auto& heap = obter_heap_objetos();
-    auto it_obj = heap.find(obj_ref);
-    if (it_obj != heap.end() && it_obj->second.classe != nullptr) {
-        invocar_frame_metodo(ctx, it_obj->second.classe, nome_metodo, descritor, obj_ref, args_invertidos, true);
+    SlotClasse256* vetor256 = obter_vetor_classes_256();
+    const ClassFile* classe_do_obj = nullptr;
+
+    if (obj_ref > 0 && obj_ref < 255 && vetor256[obj_ref].classe != nullptr) {
+        classe_do_obj = vetor256[obj_ref].classe;
+    } else {
+        auto& heap = obter_heap_objetos();
+        auto it_obj = heap.find(obj_ref);
+        if (it_obj != heap.end() && it_obj->second.classe != nullptr) {
+            classe_do_obj = it_obj->second.classe;
+        }
+    }
+
+    if (classe_do_obj != nullptr) {
+        const ClassFile* classe_dona = nullptr;
+        const MethodInfo* metodo = resolver_metodo_hierarquia(classe_do_obj, nome_metodo, descritor, classe_dona);
+        if (metodo && metodo->code_attr.has_code) {
+            invocar_frame_metodo(ctx, classe_do_obj, nome_metodo, descritor, obj_ref, args_invertidos, true);
+            return;
+        }
+
+        if (!descritor_e_void(descritor)) {
+            if (descritor_e_64bits(descritor)) {
+                ctx.push(INT32_C(0));
+                ctx.push(INT32_C(0));
+            } else {
+                ctx.push(obj_ref);
+            }
+        }
         return;
     }
 
-    empilhar_retorno_simbolico(ctx, descritor, INT32_C(0));
-}
+    vetor256 = obter_vetor_classes_256();
+    if (obj_ref > 0 && obj_ref < 255 && vetor256[obj_ref].classe != nullptr) {
+        if (!descritor_e_void(descritor)) {
+            if (descritor_e_64bits(descritor)) {
+                ctx.push(INT32_C(0));
+                ctx.push(INT32_C(0));
+            } else {
+                ctx.push(obj_ref);
+            }
+        }
+        return;
+    }
 
-// Byte 0xB6: invokevirtual - Despacho virtual em instancia
+    empilhar_retorno_simbolico(ctx, descritor, descritor_e_void(descritor) ? INT32_C(0) : obj_ref);
+}
+// Byte 0xB6: invokevirtual - Desempilha argumentos e objectref da pilha
 template <typename Context>
 inline void invokevirtual_JVM(Context& ctx) {
     uint16_t idx = 0;
     std::string classe_nome, nome_metodo, descritor;
     if (!extrair_ref_cp(ctx, "invokevirtual", idx, classe_nome, nome_metodo, descritor)) return;
 
-    executar_chamada_de_instancia(ctx, "invokevirtual", idx, classe_nome, nome_metodo, descritor);
+    int arg_slots = contar_slots_argumentos(descritor);
+    if (ctx.size() < static_cast<size_t>(arg_slots + 1)) {
+        std::cerr << "Erro: pilha insuficiente em invokevirtual no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    std::vector<int32_t> args_invertidos;
+    args_invertidos.reserve(static_cast<size_t>(arg_slots));
+    for (int i = 0; i < arg_slots; ++i) {
+        args_invertidos.push_back(ctx.pop());
+        if (ctx.erro_execucao) return;
+    }
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em invokevirtual ("
+                  << classe_nome << "." << nome_metodo << descritor << ")\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    // 1. StringBuilder.append(...)
+    if ((classe_nome == "java/lang/StringBuilder" || classe_nome == "java/lang/AbstractStringBuilder") &&
+        nome_metodo == "append") {
+        auto& buf = obter_buffers_stringbuilder()[obj_ref];
+
+        if (descritor == "(Ljava/lang/String;)Ljava/lang/StringBuilder;" ||
+            descritor == "(Ljava/lang/String;)Ljava/lang/AbstractStringBuilder;") {
+            if (!args_invertidos.empty() && ctx.classe) {
+                int32_t ref_arg = args_invertidos[0];
+                if (ref_arg <= -1000) {
+                    int32_t orig_ref = -1000 - ref_arg;
+                    buf += obter_buffers_stringbuilder()[orig_ref];
+                } else {
+                    const auto& cp = ctx.classe->constant_pool;
+                    uint32_t cp_idx = static_cast<uint32_t>(ref_arg);
+                    if (cp_idx < cp.size() && cp[cp_idx].index1 < cp.size()) {
+                        buf += cp[cp[cp_idx].index1].utf8_str;
+                    }
+                }
+            }
+        } else if (descritor == "(I)Ljava/lang/StringBuilder;" ||
+                   descritor == "(I)Ljava/lang/AbstractStringBuilder;") {
+            if (!args_invertidos.empty()) {
+                buf += std::to_string(args_invertidos[0]);
+            }
+        } else if (descritor == "(J)Ljava/lang/StringBuilder;" ||
+                   descritor == "(J)Ljava/lang/AbstractStringBuilder;") {
+            if (args_invertidos.size() >= 2) {
+                uint32_t low = static_cast<uint32_t>(args_invertidos[0]);
+                uint32_t high = static_cast<uint32_t>(args_invertidos[1]);
+                int64_t val = static_cast<int64_t>((static_cast<uint64_t>(high) << 32) | low);
+                buf += std::to_string(val);
+            }
+        } else if (descritor == "(Z)Ljava/lang/StringBuilder;" ||
+                   descritor == "(Z)Ljava/lang/AbstractStringBuilder;") {
+            if (!args_invertidos.empty()) {
+                buf += (args_invertidos[0] != 0) ? "true" : "false";
+            }
+        } else if (descritor == "(C)Ljava/lang/StringBuilder;" ||
+                   descritor == "(C)Ljava/lang/AbstractStringBuilder;") {
+            if (!args_invertidos.empty()) {
+                buf.push_back(static_cast<char>(args_invertidos[0] & 0xFF));
+            }
+        }
+
+        ctx.push(obj_ref);
+        return;
+    }
+
+    // 2. StringBuilder.toString() -> retorna ID negativo (-1000 - obj_ref) apontando para o buffer
+    if ((classe_nome == "java/lang/StringBuilder" || classe_nome == "java/lang/AbstractStringBuilder") &&
+        nome_metodo == "toString" &&
+        descritor == "()Ljava/lang/String;") {
+        ctx.push(static_cast<int32_t>(-1000 - obj_ref));
+        return;
+    }
+
+    // 3. PrintStream.println / print
+    if (classe_nome == "java/io/PrintStream" && (nome_metodo == "println" || nome_metodo == "print")) {
+        bool nl = (nome_metodo == "println"); //std::cout << (nl ? "deu" : "nao dua") << "\n";
+        if (descritor == "(I)V" && !args_invertidos.empty()) {
+            std::cout << "System.out => {" << args_invertidos[0] << "" << (nl ? "@0X0A@}\n" : "}");
+            return;
+        }
+        if (descritor == "(Ljava/lang/String;)V" && !args_invertidos.empty()) {
+            int32_t str_ref = args_invertidos[0];
+            if (str_ref <= -1000) {
+                int32_t orig_ref = -1000 - str_ref;
+                std::cout << "System.out => {" << obter_buffers_stringbuilder()[orig_ref] << ""
+                          << (nl ? "@0X0A@}\n" : "}");
+            } else if (ctx.classe) {
+                const auto& cp = ctx.classe->constant_pool;
+                uint32_t cp_str_idx = static_cast<uint32_t>(str_ref);
+                if (cp_str_idx < cp.size() && cp[cp_str_idx].index1 < cp.size()) {
+                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << ""
+                              << (nl ? "@0X0A@}\n" : "}");
+                } else {
+                    std::cout << "System.out => {}" << (nl ? "@0X0A@}\n" : "}");
+                }
+            }
+            return;
+        }
+        return;
+    }
+
+    // 4. Demais chamadas virtuais
+    if (!descritor_e_void(descritor)) {
+        bool retorna_builder = (descritor.find(")Ljava/lang/StringBuilder;") != std::string::npos) ||
+                               (descritor.find(")Ljava/lang/AbstractStringBuilder;") != std::string::npos);
+        int32_t ret = retorna_builder ? obj_ref : INT32_C(0);
+        empilhar_retorno_simbolico(ctx, descritor, ret);
+    }
 }
 
+/*
+// Byte 0xB6: invokevirtual - Desempilha argumentos e objectref da pilha
+template <typename Context>
+inline void invokevirtual_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_metodo, descritor;
+    if (!extrair_ref_cp(ctx, "invokevirtual", idx, classe_nome, nome_metodo, descritor)) return;
+
+    int arg_slots = contar_slots_argumentos(descritor);
+    if (ctx.size() < static_cast<size_t>(arg_slots + 1)) {
+        std::cerr << "Erro: pilha insuficiente em invokevirtual no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    for (int i = 0; i < arg_slots; ++i) {
+        (void)ctx.pop();
+        if (ctx.erro_execucao) return;
+    }
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em invokevirtual ("
+                  << classe_nome << "." << nome_metodo << descritor << ")\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (classe_nome == "java/io/PrintStream" && (nome_metodo == "println" || nome_metodo == "print")) {
+        return;
+    }
+
+    if (!descritor_e_void(descritor)) {
+        bool retorna_builder = (descritor.find(")Ljava/lang/StringBuilder;") != std::string::npos) ||
+                               (descritor.find(")Ljava/lang/AbstractStringBuilder;") != std::string::npos);
+        int32_t ret = retorna_builder ? obj_ref : INT32_C(0);
+        empilhar_retorno_simbolico(ctx, descritor, ret);
+    }
+}
+*/
 // Byte 0xB7: invokespecial - Construtor (<init>), metodos privados ou super
 template <typename Context>
 inline void invokespecial_JVM(Context& ctx) {
@@ -2688,14 +2904,52 @@ inline void invokespecial_JVM(Context& ctx) {
     }
 
     ClassFile* classe_alvo = buscar_classe(classe_nome);
-    std::cout << "L2691 = " << classe_nome;
+    std::cout << "L2700 = " << classe_nome << "\n";
     if (!classe_alvo) {
         std::cerr << "Erro: classe nao encontrada em invokespecial: " << classe_nome << "\n";
         ctx.erro_execucao = true;
         return;
     }
 
-    invocar_frame_metodo(ctx, classe_alvo, nome_metodo, descritor, obj_ref, args_invertidos, true);
+    const ClassFile* classe_dona = nullptr;
+    const MethodInfo* metodo = resolver_metodo_hierarquia(classe_alvo, nome_metodo, descritor, classe_dona);
+    if (!metodo || !metodo->code_attr.has_code) {
+        // Construtor ou metodo nativo/sem atributo Code (ex.: StringBuilder.<init>()V)
+        return;
+    }
+
+    Context novo_frame(
+        metodo->code_attr.max_stack,
+        metodo->code_attr.max_locals,
+        0,
+        metodo->code_attr.code,
+        classe_dona
+    );
+    novo_frame.dispatcher_frame = ctx.dispatcher_frame;
+
+    size_t local_idx = 0;
+    novo_frame.set_local(local_idx++, obj_ref);
+    for (int i = static_cast<int>(args_invertidos.size()) - 1; i >= 0; --i) {
+        novo_frame.set_local(local_idx++, args_invertidos[static_cast<size_t>(i)]);
+    }
+
+    if (ctx.dispatcher_frame) {
+        ctx.dispatcher_frame(novo_frame);
+    }
+
+    if (novo_frame.erro_execucao) {
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (!descritor_e_void(descritor)) {
+        if (descritor_e_64bits(descritor)) {
+            ctx.push(novo_frame.retorno_high);
+            ctx.push(novo_frame.retorno_low);
+        } else {
+            ctx.push(novo_frame.retorno_low);
+        }
+    }
 }
 
 // Byte 0xB8: invokestatic - Metodo estatico (nao consome objectref da pilha)
@@ -2826,8 +3080,11 @@ inline void new_obj(Context& ctx) {
 
     std::string nome_classe = resolver_cp_string(cp, entry.index1);
 
-    if (nome_classe.find("java/") == 0 || nome_classe.find("sun/") == 0) {
-        ctx.push(alocar_objeto_heap(nullptr));
+    if (/*nome_classe.find("java/") == 0 ||*/ nome_classe.find("sun/") == 0) {
+        int32_t idx_null = alocar_classe_vetor_256(nullptr, ctx.erro_execucao);
+        if (!ctx.erro_execucao) {
+            ctx.push(idx_null);
+        }
         return;
     }
 
@@ -2838,8 +3095,13 @@ inline void new_obj(Context& ctx) {
         return;
     }
 
-    int32_t obj_ref = alocar_objeto_heap(target_class);
-    ctx.push(obj_ref);
+    int32_t idx_alocado = alocar_classe_vetor_256(target_class, ctx.erro_execucao);
+    if (ctx.erro_execucao) {
+        return;
+    }
+
+    std::cout << "L2850 = " << target_class << " | idx=" << idx_alocado << "\n";
+    ctx.push(idx_alocado);
 }
 
 // Byte 0xBC: newarray - Aloca array de tipo primitivo (1 byte atype + count na pilha)

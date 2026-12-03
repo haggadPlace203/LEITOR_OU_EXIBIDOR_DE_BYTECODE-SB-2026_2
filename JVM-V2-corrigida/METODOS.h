@@ -13,6 +13,11 @@
 #include <unordered_map>
 #include <string>
 
+inline std::unordered_map<int32_t, std::string>& obter_buffers_stringbuilder() {
+    static std::unordered_map<int32_t, std::string> buffers;
+    return buffers;
+}
+
 struct ObjetoInstancia {
     const ClassFile* classe = nullptr;
     // Mapeia "nome_campo:descritor" -> valor (para 64 bits usa chave + "_low")
@@ -24,14 +29,36 @@ inline std::unordered_map<int32_t, ObjetoInstancia>& obter_heap_objetos() {
     return heap_objetos;
 }
 
-inline int32_t alocar_objeto_heap(const ClassFile* classe) {
-    static int32_t proximo_id = 1; // 0 é reservado para null
-    int32_t id = proximo_id++;
-    ObjetoInstancia inst;
-    inst.classe = classe;
-    obter_heap_objetos()[id] = std::move(inst);
-    return id;
+struct SlotClasse256 {
+    ClassFile* classe = nullptr;
+    int32_t contador = 0; // Usado no índice 255 para armazenar quantos objetos foram alocados
+};
+
+inline SlotClasse256* obter_vetor_classes_256() {
+    static SlotClasse256 vetor[256];
+    return vetor;
 }
+
+inline int32_t alocar_classe_vetor_256(ClassFile* classe, bool& erro) {
+    SlotClasse256* vetor = obter_vetor_classes_256();
+    int32_t qtd_alocada = vetor[255].contador;
+
+    // Índice 0 reservado para null; índices 1..254 para objetos; índice 255 é o contador
+    if (qtd_alocada < 0 || qtd_alocada >= 254) {
+        std::cerr << "Erro: limite do vetor de 256 posicoes atingido em 0xBB (contador="
+                  << qtd_alocada << ").\n";
+        erro = true;
+        return -1;
+    }
+
+    int32_t indice_alocado = qtd_alocada + 1; // 1, 2, 3... (nunca 0, evitando colisão com null)
+    vetor[indice_alocado].classe = classe;
+    vetor[indice_alocado].contador = indice_alocado;
+    vetor[255].contador = qtd_alocada + 1;
+
+    return indice_alocado;
+}
+
 
 struct VMContext {
     // 1. PILHA DE OPERANDOS: tamanho máximo N

@@ -27,7 +27,16 @@ void executar_frame(VMContext& ctx) {
         // Print do PC (antes do incremento) e do Opcode em hexadecimal
         std::cout << "PC: " << std::dec << std::setw(4) << std::setfill('0') << (ctx.pc - 1)
                   << " | Opcode: 0x" << std::hex << std::uppercase << std::setw(2) << std::setfill('0') 
-                  << static_cast<int>(opcode) << std::dec << "\n";
+                  << static_cast<int>(opcode) << std::dec << " | PILHA = [";
+        for(int m = 0;m <= ctx.pilha.size();m++){
+            std::cout << ctx.pilha[m] << " ";
+        }
+        std::cout << "] | LOCAIS = [";
+        for(int m = 0;m <= ctx.locais.size();m++){
+            std::cout << ctx.locais[m] << " ";
+        }
+        std::cout << "] | TOPO = " << ctx.topo_pilha;
+        std::cout << "\n";
 
         auto it = tabela_opcodes.find(opcode);
         if (it == tabela_opcodes.end()) {

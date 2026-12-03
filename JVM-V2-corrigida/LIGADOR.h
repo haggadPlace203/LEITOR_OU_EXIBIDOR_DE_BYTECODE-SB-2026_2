@@ -230,7 +230,7 @@ inline ClassFile* buscar_classe(const std::string& nome_cp_bruto) {
     }
 
     // Ignora classes nativas do Java (rt.jar)
-    if (chave.find("java/") == 0 || chave.find("sun/") == 0) {
+    if (/*chave.find("java/") == 0 || */chave.find("sun/") == 0) {
         return nullptr;
     }
 
