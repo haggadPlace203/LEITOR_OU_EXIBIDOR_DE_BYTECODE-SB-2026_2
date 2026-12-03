@@ -2408,7 +2408,7 @@ inline void getfield_JVM(Context& ctx) {
         return;
     }
 
-    int32_t obj_ref = ctx.pop(); std::cout << "AQUI" << obj_ref;
+    int32_t obj_ref = ctx.pop();
     if (ctx.erro_execucao) return;
 
     if (obj_ref == 0) {
@@ -2439,7 +2439,7 @@ inline void getfield_JVM(Context& ctx) {
             return;
         }
     }
-
+    //std::cout << "L2442 = " << descritor.empty() << "\n";
     empilhar_retorno_simbolico(ctx, descritor.empty() ? "I" : descritor, INT32_C(0));
 }
 
