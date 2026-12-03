@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Análise Técnica — Grupo 11 (Pré-Processador 1 e Montador 7)</title>
+  <style>
+    :root {
+      --bg-body: #0b0f17;
+      --bg-surface: #111827;
+      --bg-card: #161f30;
+      --bg-card-alt: #121a29;
+      --bg-code: #090d16;
+      --border-color: #26334d;
+      --border-subtle: #1d273b;
+      --text-primary: #e6edf7;
+      --text-secondary: #9fb0c8;
+      --text-muted: #6e819e;
+      --accent-cyan: #38bdf8;
+      --accent-indigo: #818cf8;
+      --accent-emerald: #34d399;
+      --accent-amber: #fbbf24;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background: radial-gradient(circle at top left, #131d33 0%, var(--bg-body) 52%);
+      color: var(--text-primary);
+      font-family: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.65;
+      min-height: 100vh;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      max-width: 1440px;
+      margin: 0 auto;
+      gap: 28px;
+      padding: 28px 24px 64px;
+    }
+
+    /* Sidebar / Navegação */
+    .sidebar {
+      position: sticky;
+      top: 24px;
+      align-self: start;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .sidebar h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text-primary);
+    }
+
+    .sidebar p.side-desc {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .nav-list a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-decoration: none;
+      color: var(--text-secondary);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .nav-list a:hover {
+      color: var(--text-primary);
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.08);
+      transform: translateX(2px);
+    }
+
+    .nav-badge {
+      font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+      font-size: 0.72rem;
+      color: var(--accent-indigo);
+      background: rgba(129, 140, 248, 0.12);
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+
+    /* Conteúdo Principal */
+    .main-content {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(129, 140, 248, 0.1) 50%, var(--bg-surface) 100%);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero h1 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+      color: var(--text-primary);
+    }
+
+    .hero p {
+      color: var(--text-secondary);
+      font-size: 0.98rem;
+      max-width: 880px;
+    }
+
+    /* Tópico de Arquivo */
+    section.file-topic {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 26px;
+      box-shadow: var(--shadow);
+    }
+
+    .topic-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .topic-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .file-pill {
+      font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent-emerald);
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 5px 12px;
+      border-radius: var(--radius-sm);
+    }
+
+    /* Bloco de Lógica */
+    .logic-block {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-left: 4px solid var(--accent-indigo);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .logic-block:nth-child(even) {
+      border-left-color: var(--accent-cyan);
+      background: var(--bg-card-alt);
+    }
+
+    .logic-block:last-child {
+      margin-bottom: 0;
+    }
+
+    .logic-block h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .line-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .line-item {
+      background: rgba(9, 13, 22, 0.65);
+      border: 1px solid rgba(38, 51, 77, 0.75);
+      border-radius: var(--radius-sm);
+      padding: 11px 14px;
+      font-size: 0.94rem;
+      color: var(--text-primary);
+    }
+
+    .line-label {
+      font-weight: 700;
+      color: var(--accent-amber);
+      margin-right: 4px;
+    }
+
+    code {
+      font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--bg-code);
+      color: #7dd3fc;
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .topic-footer-cite {
+      margin-top: 14px;
+      text-align: right;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    /* Responsividade */
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+        padding: 16px 14px 48px;
+      }
+
+      .sidebar {
+        position: static;
+      }
+
+      .nav-list {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+
+      .nav-list a {
+        flex: 1 1 180px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .hero, section.file-topic, .logic-block {
+        padding: 16px;
+      }
+
+      .hero h1 {
+        font-size: 1.4rem;
+      }
+
+      .topic-title {
+        font-size: 1.2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="brand-tag">Grupo 11 • Apresentação Técnica</span>
+      <h2>Arquivos do Projeto</h2>
+      <p class="side-desc">Arquitetura de tópicos, blocos lógicos e análise linha a linha com foco nos conceitos essenciais.</p>
+      <nav>
+        <ul class="nav-list">
+          <li><a href="#topico-introducao"><span>introducao.txt</span><span class="nav-badge">2 blocos</span></a></li>
+          <li><a href="#topico-for-macros"><span>for_macros.inc</span><span class="nav-badge">3 blocos</span></a></li>
+          <li><a href="#topico-teste-for"><span>teste_for.asm</span><span class="nav-badge">6 blocos</span></a></li>
+          <li><a href="#topico-expandido"><span>expandido.asm</span><span class="nav-badge">4 blocos</span></a></li>
+          <li><a href="#topico-filtro-xor"><span>filtro_xor.asm</span><span class="nav-badge">5 blocos</span></a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <header class="hero">
+        <h1>Pré-Processador 1 e Montador 7 — Análise Linha a Linha</h1>
+        <p>
+          Apresentação técnica estruturada por arquivo e blocos de lógica, destacando o funcionamento de macros estruturadas (<code>FOR</code>, <code>BREAK</code>, <code>CONTINUE</code>, <code>ENDFOR</code>), expansão de contextos e manipulação de arquivos com filtro XOR em Assembly x86-64 Linux.
+        </p>
+      </header>
+
+      <!-- TÓPICO: introducao.txt -->
+      <section id="topico-introducao" class="file-topic">
+        <div class="topic-header">
+          <h2 class="topic-title">Tópico: introducao.txt</h2>
+          <span class="file-pill">introducao.txt</span>
+        </div>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 1: Escopo do trabalho e divisão de responsabilidades</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 1:</span> <code>Bom dia professor, este e' a atividade do grupo 11 para o preprocessador 1 e montador 7:</code> — Define o contexto do trabalho do Grupo 11 dividido entre pré-processamento e montagem.</li>
+            <li class="line-item"><span class="line-label">Linha 2:</span> <code>Enzo Bittencourt Luz - montador 7 - leitura de arquivo</code> — Atribui a Enzo Bittencourt Luz a implementação da leitura de arquivos no montador 7.</li>
+            <li class="line-item"><span class="line-label">Linha 3:</span> <code>Natalia Leal - preprocessamento 1 - macros for</code> — Atribui a Natalia Leal a criação das macros estruturadas <code>FOR</code> no pré-processador 1.</li>
+            <li class="line-item"><span class="line-label">Linha 4:</span> <code>Carlos Luan - montador 7 - cifra xor</code> — Atribui a Carlos Luan a aplicação da cifra XOR sobre os dados no montador 7.</li>
+            <li class="line-item"><span class="line-label">Linha 5:</span> <code>Luiz Soaris - preprocessamento 1 - testes for</code> — Atribui a Luiz Soaris os casos de teste das macros <code>FOR</code> no pré-processador 1.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 2: Organização e dependência entre os arquivos</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 7:</span> <code>montador 7 utiliza entrada.txt do mesmo diretorio para aplicar o filtro</code> — Estabelece que o programa de filtro lê <code>entrada.txt</code> no diretório atual de execução.</li>
+            <li class="line-item"><span class="line-label">Linha 8:</span> <code>for macros contem apenas as macros e testes for incluem for macros</code> — Indica a modularização entre a definição das macros (<code>for_macros.inc</code>) e sua inclusão no código de teste (<code>teste_for.asm</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 9:</span> <code>expandido.asm mostra tester for utilizando as macros</code> — Mostra o código resultante após a expansão das macros pelo pré-processador.</li>
+          </ul>
+        </article>
+        <div class="topic-footer-cite">[cite: 4]</div>
+      </section>
+
+      <!-- TÓPICO: for_macros.inc -->
+      <section id="topico-for-macros" class="file-topic">
+        <div class="topic-header">
+          <h2 class="topic-title">Tópico: for_macros.inc</h2>
+          <span class="file-pill">for_macros.inc</span>
+        </div>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 1: Inicialização, validação de operador e salto de saída (FOR)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 1:</span> <code>%macro FOR 5</code> — Define a macro <code>FOR</code> com 5 parâmetros: registrador contador (<code>%1</code>), valor inicial (<code>%2</code>), operador relacional (<code>%3</code>), limite (<code>%4</code>) e passo (<code>%5</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 2:</span> <code>%push for_ctx</code> — Empilha um contexto <code>for_ctx</code> para isolar rótulos locais (<code>%$...</code>) e viabilizar laços aninhados.</li>
+            <li class="line-item"><span class="line-label">Linha 3:</span> <code>mov %1, %2</code> — Inicializa o registrador contador (<code>%1</code>) com o valor de partida (<code>%2</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 4:</span> <code>%$inicio:</code> — Cria o rótulo local de início da avaliação da condição do laço.</li>
+            <li class="line-item"><span class="line-label">Linha 5:</span> <code>cmp %1,%4</code> — Compara o contador (<code>%1</code>) com o valor limite (<code>%4</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 6:</span> <code>%ifidn %3, &lt;</code> — Seleciona o caminho de geração de código quando o operador é <code>&lt;</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 7:</span> <code>jge %$fim</code> — Emite salto para <code>%$fim</code> quando a condição <code>&lt;</code> falha (<code>%1 &gt;= %4</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 8:</span> <code>%elifidn %3, &lt;=</code> — Verifica se o operador é <code>&lt;=</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 9:</span> <code>jg %$fim</code> — Emite salto para <code>%$fim</code> quando <code>%1 &gt; %4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 10:</span> <code>%elifidn %3, &gt;</code> — Verifica se o operador é <code>&gt;</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 11:</span> <code>jle %$fim</code> — Emite salto para <code>%$fim</code> quando <code>%1 &lt;= %4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 12:</span> <code>%elifidn %3, &gt;=</code> — Verifica se o operador é <code>&gt;=</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 13:</span> <code>jl %$fim</code> — Emite salto para <code>%$fim</code> quando <code>%1 &lt; %4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 14:</span> <code>%elifidn %3, ==</code> — Verifica se o operador é <code>==</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 15:</span> <code>jne %$fim</code> — Emite salto para <code>%$fim</code> quando <code>%1 != %4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 16:</span> <code>%elifidn %3, !=</code> — Verifica se o operador é <code>!=</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 17:</span> <code>je %$fim</code> — Emite salto para <code>%$fim</code> quando <code>%1 == %4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 18:</span> <code>%else</code> — Trata operadores não suportados.</li>
+            <li class="line-item"><span class="line-label">Linha 19:</span> <code>%error "Operador invalido na macro FOR. Use: &lt;, &lt;=, &gt;, &gt;=, == ou !="</code> — Interrompe o pré-processamento com mensagem de erro indicando os operadores válidos.</li>
+            <li class="line-item"><span class="line-label">Linha 20:</span> <code>%endif</code> — Encerra a seleção condicional do operador.</li>
+            <li class="line-item"><span class="line-label">Linha 21:</span> <code>%xdefine %$reg %1</code> — Armazena no contexto atual o registrador contador expandido para uso no <code>ENDFOR</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 22:</span> <code>%xdefine%$passo_val %5</code> — Armazena no contexto atual o valor do passo expandido para uso no <code>ENDFOR</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 23:</span> <code>%endmacro</code> — Finaliza a macro <code>FOR</code>.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 2: Desvios estruturados dentro do laço (BREAK e CONTINUE)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 25:</span> <code>%macro BREAK 0</code> — Define a macro <code>BREAK</code> sem argumentos.</li>
+            <li class="line-item"><span class="line-label">Linha 26:</span> <code>%ifnctx for_ctx</code> — Garante que o contexto ativo no topo seja <code>for_ctx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 27:</span> <code>%error "BREAK utilizado fora de um bloco FOR"</code> — Impede o uso de <code>BREAK</code> fora de um laço <code>FOR</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 28:</span> <code>%endif</code> — Encerra a validação de contexto do <code>BREAK</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 29:</span> <code>jmp %$fim</code> — Salta diretamente para o fim do laço atual, encerrando sua execução.</li>
+            <li class="line-item"><span class="line-label">Linha 30:</span> <code>%endmacro</code> — Finaliza a macro <code>BREAK</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 33:</span> <code>%macro CONTINUE 0</code> — Define a macro <code>CONTINUE</code> sem argumentos.</li>
+            <li class="line-item"><span class="line-label">Linha 34:</span> <code>%ifnctx for_ctx</code> — Verifica se há um contexto <code>for_ctx</code> ativo.</li>
+            <li class="line-item"><span class="line-label">Linha 35:</span> <code>%error "CONTINUE utilizado fora de um bloco FOR"</code> — Impede o uso de <code>CONTINUE</code> fora de um laço <code>FOR</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 36:</span> <code>%endif</code> — Encerra a validação de contexto do <code>CONTINUE</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 37:</span> <code>jmp %$passo</code> — Salta para o rótulo de atualização do contador, avançando para a próxima iteração.</li>
+            <li class="line-item"><span class="line-label">Linha 38:</span> <code>%endmacro</code> — Finaliza a macro <code>CONTINUE</code>.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 3: Incremento, retorno ao teste e encerramento do contexto (ENDFOR)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 41:</span> <code>%macro ENDFOR 0</code> — Define a macro <code>ENDFOR</code> sem argumentos.</li>
+            <li class="line-item"><span class="line-label">Linha 42:</span> <code>%ifnctx for_ctx</code> — Confirma a existência de um contexto <code>for_ctx</code> aberto.</li>
+            <li class="line-item"><span class="line-label">Linha 43:</span> <code>%error "ENDFOR sem um  FOR correspondente"</code> — Sinaliza fechamento de bloco sem abertura prévia correspondente.</li>
+            <li class="line-item"><span class="line-label">Linha 44:</span> <code>%endif</code> — Encerra a validação de contexto do <code>ENDFOR</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 45:</span> <code>%$passo:</code> — Rótulo onde o contador é atualizado ao fim de cada iteração ou após <code>CONTINUE</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 46:</span> <code>add %$reg, %$passo_val</code> — Atualiza o registrador contador somando o passo configurado.</li>
+            <li class="line-item"><span class="line-label">Linha 47:</span> <code>jmp %$inicio</code> — Retorna ao teste de condição para iniciar ou encerrar a próxima iteração.</li>
+            <li class="line-item"><span class="line-label">Linha 48:</span> <code>%$fim:</code> — Rótulo de saída do laço (condição falsa ou <code>BREAK</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 49:</span> <code>%pop</code> — Remove o contexto <code>for_ctx</code> atual da pilha de contextos.</li>
+            <li class="line-item"><span class="line-label">Linha 50:</span> <code>%endmacro</code> — Finaliza a macro <code>ENDFOR</code>.</li>
+          </ul>
+        </article>
+        <div class="topic-footer-cite">[cite: 3]</div>
+      </section>
+
+      <!-- TÓPICO: teste_for.asm -->
+      <section id="topico-teste-for" class="file-topic">
+        <div class="topic-header">
+          <h2 class="topic-title">Tópico: teste_for.asm</h2>
+          <span class="file-pill">teste_for.asm</span>
+        </div>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 1: Inclusão de macros, strings e buffer de saída</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 1:</span> <code>%include "for_macros.inc"</code> — Inclui as macros de controle de laço no código-fonte.</li>
+            <li class="line-item"><span class="line-label">Linha 3:</span> <code>section .data</code> — Inicia a seção de dados inicializados.</li>
+            <li class="line-item"><span class="line-label">Linha 4:</span> <code>msg1 db "1) Crescente (0 a 4): "</code> — Mensagem do primeiro teste.</li>
+            <li class="line-item"><span class="line-label">Linha 5:</span> <code>len1 equ $ - msg1</code> — Tamanho em bytes de <code>msg1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 7:</span> <code>msg2 db 10, "2) Decrescente (8 a 0, passo -2): "</code> — Mensagem do segundo teste precedida por quebra de linha (ASCII <code>10</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 8:</span> <code>len2 equ $ - msg2</code> — Tamanho em bytes de <code>msg2</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 10:</span> <code>msg3 db 10, "3) CONTINUE em 3 e BREAK em 6: "</code> — Mensagem do terceiro teste precedida por quebra de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 11:</span> <code>len3 equ $ - msg3</code> — Tamanho em bytes de <code>msg3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 13:</span> <code>msg4 db 10, "4) Lacos aninhados (3x3):", 10</code> — Mensagem do quarto teste delimitada por quebras de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 14:</span> <code>len4 equ $ - msg4</code> — Tamanho em bytes de <code>msg4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 16:</span> <code>msg5 db "5) Condicao falsa (nao deve imprimir X): "</code> — Mensagem do quinto teste.</li>
+            <li class="line-item"><span class="line-label">Linha 17:</span> <code>len5 equ $ - msg5</code> — Tamanho em bytes de <code>msg5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 19:</span> <code>msg_ok db "(ok)", 10</code> — Mensagem de confirmação final seguida de quebra de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 20:</span> <code>len_ok equ $ - msg_ok</code> — Tamanho em bytes de <code>msg_ok</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 22:</span> <code>section .bss</code> — Inicia a seção de dados não inicializados.</li>
+            <li class="line-item"><span class="line-label">Linha 23:</span> <code>char_buf resb 1</code> — Reserva 1 byte para impressão de caracteres via syscall <code>write</code>.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 2: Teste 1 — Progressão crescente (0 a 4)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 25:</span> <code>section .text</code> — Inicia a seção de código executável.</li>
+            <li class="line-item"><span class="line-label">Linha 26:</span> <code>global _start</code> — Exporta o símbolo <code>_start</code> como ponto de entrada.</li>
+            <li class="line-item"><span class="line-label">Linha 28:</span> <code>_start:</code> — Início da execução do programa.</li>
+            <li class="line-item"><span class="line-label">Linha 30:</span> <code>teste1:</code> — Rótulo do Teste 1.</li>
+            <li class="line-item"><span class="line-label">Linha 31:</span> <code>mov rsi, msg1</code> — Define o ponteiro da string em <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 32:</span> <code>mov rdx, len1</code> — Define o comprimento da string em <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 33:</span> <code>call print_str</code> — Imprime o cabeçalho do Teste 1.</li>
+            <li class="line-item"><span class="line-label">Linha 35:</span> <code>FOR r12, 0, &lt;, 5, 1</code> — Laço com <code>r12</code> de <code>0</code> enquanto <code>r12 &lt; 5</code>, passo <code>+1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 36:</span> <code>mov rax, r12</code> — Move o valor atual de <code>r12</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 37:</span> <code>add al, '0'</code> — Converte o dígito numérico para caractere ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 38:</span> <code>call print_char</code> — Imprime o dígito.</li>
+            <li class="line-item"><span class="line-label">Linha 39:</span> <code>mov al, ' '</code> — Carrega caractere de espaço em <code>al</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 40:</span> <code>call print_char</code> — Imprime o espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 41:</span> <code>ENDFOR</code> — Incrementa <code>r12</code> em <code>1</code> e reavalia o laço.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 3: Teste 2 — Progressão decrescente com passo negativo (8 a 0)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 44:</span> <code>teste2:</code> — Rótulo do Teste 2.</li>
+            <li class="line-item"><span class="line-label">Linha 45:</span> <code>mov rsi, msg2</code> — Carrega <code>msg2</code> em <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 46:</span> <code>mov rdx, len2</code> — Carrega <code>len2</code> em <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 47:</span> <code>call print_str</code> — Imprime o cabeçalho do Teste 2.</li>
+            <li class="line-item"><span class="line-label">Linha 49:</span> <code>FOR r12, 8, &gt;=, 0, -2</code> — Laço com <code>r12</code> de <code>8</code> enquanto <code>r12 &gt;= 0</code>, passo <code>-2</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 50:</span> <code>mov rax, r12</code> — Copia <code>r12</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 51:</span> <code>add al, '0'</code> — Converte o dígito para ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 52:</span> <code>call print_char</code> — Imprime o dígito.</li>
+            <li class="line-item"><span class="line-label">Linha 53:</span> <code>mov al, ' '</code> — Carrega espaço em <code>al</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 54:</span> <code>call print_char</code> — Imprime o espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 55:</span> <code>ENDFOR</code> — Soma <code>-2</code> a <code>r12</code> e reavalia o laço.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 4: Teste 3 — Interrupção de iteração (CONTINUE) e parada antecipada (BREAK)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 58:</span> <code>teste3:</code> — Rótulo do Teste 3.</li>
+            <li class="line-item"><span class="line-label">Linha 59:</span> <code>mov rsi, msg3</code> — Carrega <code>msg3</code> em <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 60:</span> <code>mov rdx, len3</code> — Carrega <code>len3</code> em <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 61:</span> <code>call print_str</code> — Imprime o cabeçalho do Teste 3.</li>
+            <li class="line-item"><span class="line-label">Linha 63:</span> <code>FOR r12, 0, &lt;, 9, 1</code> — Laço com <code>r12</code> de <code>0</code> enquanto <code>r12 &lt; 9</code>, passo <code>1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 64:</span> <code>cmp r12, 3</code> — Verifica se <code>r12</code> é igual a <code>3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 65:</span> <code>jne .nao_pula</code> — Prossegue para <code>.nao_pula</code> se <code>r12 != 3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 66:</span> <code>CONTINUE</code> — Salta para o passo do laço quando <code>r12 == 3</code>, omitindo a impressão.</li>
+            <li class="line-item"><span class="line-label">Linha 67:</span> <code>.nao_pula:</code> — Ponto de continuação quando a iteração não é ignorada.</li>
+            <li class="line-item"><span class="line-label">Linha 68:</span> <code>cmp r12, 6</code> — Verifica se <code>r12</code> atingiu <code>6</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 69:</span> <code>jne .nao_para</code> — Prossegue para <code>.nao_para</code> se <code>r12 != 6</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 70:</span> <code>BREAK</code> — Encerra o laço imediatamente quando <code>r12 == 6</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 71:</span> <code>.nao_para:</code> — Ponto de impressão para valores válidos (<code>0, 1, 2, 4, 5</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 72:</span> <code>mov rax, r12</code> — Copia <code>r12</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 73:</span> <code>add al, '0'</code> — Converte o dígito para ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 74:</span> <code>call print_char</code> — Imprime o dígito.</li>
+            <li class="line-item"><span class="line-label">Linha 75:</span> <code>mov al, ' '</code> — Carrega espaço em <code>al</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 76:</span> <code>call print_char</code> — Imprime o espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 77:</span> <code>ENDFOR</code> — Incrementa <code>r12</code> e prossegue para o próximo teste de condição.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 5: Teste 4 — Laços aninhados (3x3) e Teste 5 — Condição falsa inicial</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 80:</span> <code>teste4:</code> — Rótulo do Teste 4.</li>
+            <li class="line-item"><span class="line-label">Linha 81:</span> <code>mov rsi, msg4</code> — Carrega <code>msg4</code> em <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 82:</span> <code>mov rdx, len4</code> — Carrega <code>len4</code> em <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 83:</span> <code>call print_str</code> — Imprime o cabeçalho do Teste 4.</li>
+            <li class="line-item"><span class="line-label">Linha 85:</span> <code>FOR r12, 1, &lt;=, 3, 1</code> — Laço externo (linhas) com <code>r12</code> de <code>1</code> a <code>3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 86:</span> <code>FOR r13, 1, &lt;=, 3, 1</code> — Laço interno (colunas) com <code>r13</code> de <code>1</code> a <code>3</code>, usando novo contexto empilhado.</li>
+            <li class="line-item"><span class="line-label">Linha 87:</span> <code>mov rax, r12</code> — Copia índice externo <code>r12</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 88:</span> <code>add al, '0'</code> — Converte <code>r12</code> para ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 89:</span> <code>call print_char</code> — Imprime o dígito de <code>r12</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 91:</span> <code>mov rax, r13</code> — Copia índice interno <code>r13</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 92:</span> <code>add al, '0'</code> — Converte <code>r13</code> para ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 93:</span> <code>call print_char</code> — Imprime o dígito de <code>r13</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 95:</span> <code>mov al, ' '</code> — Carrega espaço em <code>al</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 96:</span> <code>call print_char</code> — Imprime espaço após o par.</li>
+            <li class="line-item"><span class="line-label">Linha 97:</span> <code>ENDFOR</code> — Encerra o laço interno e restaura o contexto externo.</li>
+            <li class="line-item"><span class="line-label">Linha 98:</span> <code>mov al, 10</code> — Carrega quebra de linha (<code>\n</code>) em <code>al</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 99:</span> <code>call print_char</code> — Quebra linha ao final de cada linha da grade <code>3x3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 100:</span> <code>ENDFOR</code> — Encerra o laço externo.</li>
+            <li class="line-item"><span class="line-label">Linha 103:</span> <code>teste5:</code> — Rótulo do Teste 5.</li>
+            <li class="line-item"><span class="line-label">Linha 104:</span> <code>mov rsi, msg5</code> — Carrega <code>msg5</code> em <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 105:</span> <code>mov rdx, len5</code> — Carrega <code>len5</code> em <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 106:</span> <code>call print_str</code> — Imprime o cabeçalho do Teste 5.</li>
+            <li class="line-item"><span class="line-label">Linha 108:</span> <code>FOR r12, 10, &lt;, 5, 1</code> — Condição <code>10 &lt; 5</code> já falsa na entrada, resultando em zero iterações.</li>
+            <li class="line-item"><span class="line-label">Linha 109:</span> <code>mov al, 'X'</code> — Instrução não executada do corpo do laço.</li>
+            <li class="line-item"><span class="line-label">Linha 110:</span> <code>call print_char</code> — Chamada não executada para imprimir <code>'X'</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 111:</span> <code>ENDFOR</code> — Encerra o laço do Teste 5.</li>
+            <li class="line-item"><span class="line-label">Linha 113:</span> <code>mov rsi, msg_ok</code> — Carrega <code>msg_ok</code> em <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 114:</span> <code>mov rdx, len_ok</code> — Carrega <code>len_ok</code> em <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 115:</span> <code>call print_str</code> — Imprime <code>"(ok)\n"</code> confirmando a execução completa.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 6: Finalização (sys_exit) e rotinas de E/S (print_str e print_char)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 118:</span> <code>mov rax, 60</code> — Seleciona a syscall <code>sys_exit</code> (<code>60</code> no Linux x86-64).</li>
+            <li class="line-item"><span class="line-label">Linha 119:</span> <code>xor rdi, rdi</code> — Define código de retorno <code>0</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 120:</span> <code>syscall</code> — Encerra o processo.</li>
+            <li class="line-item"><span class="line-label">Linha 125:</span> <code>print_str:</code> — Rotina auxiliar para escrever strings em <code>stdout</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 126:</span> <code>push rax</code> — Preserva <code>rax</code> na pilha.</li>
+            <li class="line-item"><span class="line-label">Linha 127:</span> <code>push rdi</code> — Preserva <code>rdi</code> na pilha.</li>
+            <li class="line-item"><span class="line-label">Linha 128:</span> <code>push rcx</code> — Preserva <code>rcx</code> (alterado por <code>syscall</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 129:</span> <code>push r11</code> — Preserva <code>r11</code> (alterado por <code>syscall</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 130:</span> <code>mov rax, 1</code> — Seleciona <code>sys_write</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 131:</span> <code>mov rdi, 1</code> — Seleciona descritor <code>1</code> (<code>stdout</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 132:</span> <code>syscall</code> — Escreve <code>rdx</code> bytes a partir de <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 133:</span> <code>pop r11</code> — Restaura <code>r11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 134:</span> <code>pop rcx</code> — Restaura <code>rcx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 135:</span> <code>pop rdi</code> — Restaura <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 136:</span> <code>pop rax</code> — Restaura <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 137:</span> <code>ret</code> — Retorna ao chamador.</li>
+            <li class="line-item"><span class="line-label">Linha 139:</span> <code>print_char:</code> — Rotina auxiliar para escrever 1 byte em <code>stdout</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 140:</span> <code>push rax</code> — Preserva <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 141:</span> <code>push rdi</code> — Preserva <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 142:</span> <code>push rsi</code> — Preserva <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 143:</span> <code>push rdx</code> — Preserva <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 144:</span> <code>push rcx</code> — Preserva <code>rcx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 145:</span> <code>push r11</code> — Preserva <code>r11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 146:</span> <code>mov [char_buf], al</code> — Copia o caractere em <code>al</code> para o buffer em memória.</li>
+            <li class="line-item"><span class="line-label">Linha 147:</span> <code>mov rax, 1</code> — Seleciona <code>sys_write</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 148:</span> <code>mov rdi, 1</code> — Seleciona <code>stdout</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 149:</span> <code>mov rsi, char_buf</code> — Aponta <code>rsi</code> para <code>char_buf</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 150:</span> <code>mov rdx, 1</code> — Define escrita de <code>1</code> byte.</li>
+            <li class="line-item"><span class="line-label">Linha 151:</span> <code>syscall</code> — Executa a escrita do caractere.</li>
+            <li class="line-item"><span class="line-label">Linha 152:</span> <code>pop r11</code> — Restaura <code>r11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 153:</span> <code>pop rcx</code> — Restaura <code>rcx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 154:</span> <code>pop rdx</code> — Restaura <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 155:</span> <code>pop rsi</code> — Restaura <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 156:</span> <code>pop rdi</code> — Restaura <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 157:</span> <code>pop rax</code> — Restaura <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 158:</span> <code>ret</code> — Retorna ao chamador.</li>
+          </ul>
+        </article>
+        <div class="topic-footer-cite">[cite: 5]</div>
+      </section>
+
+      <!-- TÓPICO: expandido.asm -->
+      <section id="topico-expandido" class="file-topic">
+        <div class="topic-header">
+          <h2 class="topic-title">Tópico: expandido.asm</h2>
+          <span class="file-pill">expandido.asm</span>
+        </div>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 1: Metadados de pré-processamento e seções .data / .bss</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 1:</span> <code>%line 24+1 for_macros.inc</code> — Referência de linha gerada pelo pré-processador para <code>for_macros.inc</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 2:</span> <code>%line 31+1 for_macros.inc</code> — Referência de linha gerada pelo pré-processador para <code>for_macros.inc</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 3:</span> <code>%line 39+1 for_macros.inc</code> — Referência de linha gerada pelo pré-processador para <code>for_macros.inc</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 4:</span> <code>%line 2+1 teste_for.asm</code> — Referência de linha indicando a origem em <code>teste_for.asm</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 6:</span> <code>[section .data]</code> — Seção de dados inicializados.</li>
+            <li class="line-item"><span class="line-label">Linha 7:</span> <code> msg1 db "1) Crescente (0 a 4): "</code> — String <code>msg1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 8:</span> <code> len1 equ $ - msg1</code> — Comprimento <code>len1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 10:</span> <code> msg2 db 10, "2) Decrescente (8 a 0, passo -2): "</code> — String <code>msg2</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 11:</span> <code> len2 equ $ - msg2</code> — Comprimento <code>len2</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 13:</span> <code> msg3 db 10, "3) CONTINUE em 3 e BREAK em 6: "</code> — String <code>msg3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 14:</span> <code> len3 equ $ - msg3</code> — Comprimento <code>len3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 16:</span> <code> msg4 db 10, "4) Lacos aninhados (3x3):", 10</code> — String <code>msg4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 17:</span> <code> len4 equ $ - msg4</code> — Comprimento <code>len4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 19:</span> <code> msg5 db "5) Condicao falsa (nao deve imprimir X): "</code> — String <code>msg5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 20:</span> <code> len5 equ $ - msg5</code> — Comprimento <code>len5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 22:</span> <code> msg_ok db "(ok)", 10</code> — String <code>msg_ok</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 23:</span> <code> len_ok equ $ - msg_ok</code> — Comprimento <code>len_ok</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 25:</span> <code>[section .bss]</code> — Seção de dados não inicializados.</li>
+            <li class="line-item"><span class="line-label">Linha 26:</span> <code> char_buf resb 1</code> — Buffer de 1 byte para caracteres.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 2: Código expandido do Teste 1 (rótulos de contexto ..@5.*)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 28:</span> <code>[section .text]</code> — Seção de código.</li>
+            <li class="line-item"><span class="line-label">Linha 29:</span> <code>[global _start]</code> — Símbolo global de entrada.</li>
+            <li class="line-item"><span class="line-label">Linha 31:</span> <code>_start:</code> — Início do programa.</li>
+            <li class="line-item"><span class="line-label">Linha 33:</span> <code>teste1:</code> — Rótulo do Teste 1.</li>
+            <li class="line-item"><span class="line-label">Linha 34:</span> <code> mov rsi, msg1</code> — Ponteiro de <code>msg1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 35:</span> <code> mov rdx, len1</code> — Tamanho de <code>msg1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 36:</span> <code> call print_str</code> — Imprime <code>msg1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 38:</span> <code> mov r12, 0</code> — Inicialização gerada pela macro <code>FOR</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 39:</span> <code>%line 35+0 teste_for.asm</code> — Rastreamento da linha 35 de <code>teste_for.asm</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 40:</span> <code>..@5.inicio:</code> — Rótulo único de início gerado para o contexto <code>5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 41:</span> <code> cmp r12,5</code> — Compara <code>r12</code> com <code>5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 42:</span> <code> jge ..@5.fim</code> — Salta para <code>..@5.fim</code> se <code>r12 &gt;= 5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 43:</span> <code>%line 36+1 teste_for.asm</code> — Rastreamento do corpo do laço.</li>
+            <li class="line-item"><span class="line-label">Linha 44:</span> <code> mov rax, r12</code> — Copia <code>r12</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 45:</span> <code> add al, '0'</code> — Converte dígito para ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 46:</span> <code> call print_char</code> — Imprime o dígito.</li>
+            <li class="line-item"><span class="line-label">Linha 47:</span> <code> mov al, ' '</code> — Carrega espaço em <code>al</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 48:</span> <code> call print_char</code> — Imprime o espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 49:</span> <code>..@5.passo:</code> — Rótulo único de passo do contexto <code>5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 50:</span> <code>%line 41+0 teste_for.asm</code> — Rastreamento do <code>ENDFOR</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 51:</span> <code> add r12, 1</code> — Incrementa <code>r12</code> em <code>1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 52:</span> <code> jmp ..@5.inicio</code> — Volta ao início do laço <code>5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 53:</span> <code>..@5.fim:</code> — Rótulo único de saída do laço <code>5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 54:</span> <code>%line 42+1 teste_for.asm</code> — Retorno ao fluxo principal.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 3: Código expandido dos Testes 2 e 3 (contextos ..@8.* e ..@11.*)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 57:</span> <code>teste2:</code> — Rótulo do Teste 2.</li>
+            <li class="line-item"><span class="line-label">Linha 58:</span> <code> mov rsi, msg2</code> — Ponteiro de <code>msg2</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 59:</span> <code> mov rdx, len2</code> — Tamanho de <code>msg2</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 60:</span> <code> call print_str</code> — Imprime <code>msg2</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 62:</span> <code> mov r12, 8</code> — Inicializa <code>r12</code> com <code>8</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 63:</span> <code>%line 49+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 64:</span> <code>..@8.inicio:</code> — Início do laço no contexto <code>8</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 65:</span> <code> cmp r12,0</code> — Compara <code>r12</code> com <code>0</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 66:</span> <code> jl ..@8.fim</code> — Sai se <code>r12 &lt; 0</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 67:</span> <code>%line 50+1 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 68:</span> <code> mov rax, r12</code> — Copia <code>r12</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 69:</span> <code> add al, '0'</code> — Converte dígito para ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 70:</span> <code> call print_char</code> — Imprime o dígito.</li>
+            <li class="line-item"><span class="line-label">Linha 71:</span> <code> mov al, ' '</code> — Carrega espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 72:</span> <code> call print_char</code> — Imprime espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 73:</span> <code>..@8.passo:</code> — Rótulo de passo do contexto <code>8</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 74:</span> <code>%line 55+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 75:</span> <code> add r12, -2</code> — Decrementa <code>r12</code> em <code>2</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 76:</span> <code> jmp ..@8.inicio</code> — Retorna ao início do laço <code>8</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 77:</span> <code>..@8.fim:</code> — Fim do laço <code>8</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 78:</span> <code>%line 56+1 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 81:</span> <code>teste3:</code> — Rótulo do Teste 3.</li>
+            <li class="line-item"><span class="line-label">Linha 82:</span> <code> mov rsi, msg3</code> — Ponteiro de <code>msg3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 83:</span> <code> mov rdx, len3</code> — Tamanho de <code>msg3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 84:</span> <code> call print_str</code> — Imprime <code>msg3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 86:</span> <code> mov r12, 0</code> — Inicializa <code>r12</code> com <code>0</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 87:</span> <code>%line 63+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 88:</span> <code>..@11.inicio:</code> — Início do laço no contexto <code>11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 89:</span> <code> cmp r12,9</code> — Compara <code>r12</code> com <code>9</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 90:</span> <code> jge ..@11.fim</code> — Sai se <code>r12 &gt;= 9</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 91:</span> <code>%line 64+1 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 92:</span> <code> cmp r12, 3</code> — Compara <code>r12</code> com <code>3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 93:</span> <code> jne .nao_pula</code> — Salta se diferente de <code>3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 94:</span> <code> jmp ..@11.passo</code> — Expansão de <code>CONTINUE</code>: salta para o passo do contexto <code>11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 95:</span> <code> .nao_pula:</code> — Rótulo local.</li>
+            <li class="line-item"><span class="line-label">Linha 96:</span> <code> cmp r12, 6</code> — Compara <code>r12</code> com <code>6</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 97:</span> <code> jne .nao_para</code> — Salta se diferente de <code>6</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 98:</span> <code> jmp ..@11.fim</code> — Expansão de <code>BREAK</code>: salta para o fim do contexto <code>11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 99:</span> <code> .nao_para:</code> — Rótulo local de impressão.</li>
+            <li class="line-item"><span class="line-label">Linha 100:</span> <code> mov rax, r12</code> — Copia <code>r12</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 101:</span> <code> add al, '0'</code> — Converte dígito para ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 102:</span> <code> call print_char</code> — Imprime o dígito.</li>
+            <li class="line-item"><span class="line-label">Linha 103:</span> <code> mov al, ' '</code> — Carrega espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 104:</span> <code> call print_char</code> — Imprime espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 105:</span> <code>..@11.passo:</code> — Rótulo de passo do contexto <code>11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 106:</span> <code>%line 77+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 107:</span> <code> add r12, 1</code> — Incrementa <code>r12</code> em <code>1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 108:</span> <code> jmp ..@11.inicio</code> — Volta ao início do laço <code>11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 109:</span> <code>..@11.fim:</code> — Fim do laço <code>11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 110:</span> <code>%line 78+1 teste_for.asm</code> — Marcador de linha.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 4: Código expandido dos Testes 4 e 5, saída e rotinas auxiliares</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 113:</span> <code>teste4:</code> — Rótulo do Teste 4.</li>
+            <li class="line-item"><span class="line-label">Linha 114:</span> <code> mov rsi, msg4</code> — Ponteiro de <code>msg4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 115:</span> <code> mov rdx, len4</code> — Tamanho de <code>msg4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 116:</span> <code> call print_str</code> — Imprime <code>msg4</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 118:</span> <code> mov r12, 1</code> — Inicializa contador externo <code>r12</code> com <code>1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 119:</span> <code>%line 85+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 120:</span> <code>..@16.inicio:</code> — Início do laço externo (contexto <code>16</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 121:</span> <code> cmp r12,3</code> — Compara <code>r12</code> com <code>3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 122:</span> <code> jg ..@16.fim</code> — Sai do laço externo se <code>r12 &gt; 3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 123:</span> <code>%line 86+1 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 124:</span> <code> mov r13, 1</code> — Inicializa contador interno <code>r13</code> com <code>1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 125:</span> <code>%line 86+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 126:</span> <code>..@18.inicio:</code> — Início do laço interno (contexto <code>18</code>, isolado do <code>16</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 127:</span> <code> cmp r13,3</code> — Compara <code>r13</code> com <code>3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 128:</span> <code> jg ..@18.fim</code> — Sai do laço interno se <code>r13 &gt; 3</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 129:</span> <code>%line 87+1 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 130:</span> <code> mov rax, r12</code> — Copia <code>r12</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 131:</span> <code> add al, '0'</code> — Converte <code>r12</code> para ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 132:</span> <code> call print_char</code> — Imprime <code>r12</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 133:</span> <code> mov rax, r13</code> — Copia <code>r13</code> para <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 134:</span> <code> add al, '0'</code> — Converte <code>r13</code> para ASCII.</li>
+            <li class="line-item"><span class="line-label">Linha 135:</span> <code> call print_char</code> — Imprime <code>r13</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 136:</span> <code> mov al, ' '</code> — Carrega espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 137:</span> <code> call print_char</code> — Imprime espaço.</li>
+            <li class="line-item"><span class="line-label">Linha 138:</span> <code>..@18.passo:</code> — Passo do contexto interno <code>18</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 139:</span> <code>%line 97+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 140:</span> <code> add r13, 1</code> — Incrementa <code>r13</code> em <code>1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 141:</span> <code> jmp ..@18.inicio</code> — Volta ao início do laço <code>18</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 142:</span> <code>..@18.fim:</code> — Fim do laço <code>18</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 143:</span> <code>%line 98+1 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 144:</span> <code> mov al, 10</code> — Carrega quebra de linha (<code>\n</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 145:</span> <code> call print_char</code> — Imprime quebra de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 146:</span> <code>..@16.passo:</code> — Passo do contexto externo <code>16</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 147:</span> <code>%line 100+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 148:</span> <code> add r12, 1</code> — Incrementa <code>r12</code> em <code>1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 149:</span> <code> jmp ..@16.inicio</code> — Volta ao início do laço <code>16</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 150:</span> <code>..@16.fim:</code> — Fim do laço <code>16</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 151:</span> <code>%line 101+1 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 154:</span> <code>teste5:</code> — Rótulo do Teste 5.</li>
+            <li class="line-item"><span class="line-label">Linha 155:</span> <code> mov rsi, msg5</code> — Ponteiro de <code>msg5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 156:</span> <code> mov rdx, len5</code> — Tamanho de <code>msg5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 157:</span> <code> call print_str</code> — Imprime <code>msg5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 159:</span> <code> mov r12, 10</code> — Inicializa <code>r12</code> com <code>10</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 160:</span> <code>%line 108+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 161:</span> <code>..@22.inicio:</code> — Início do laço no contexto <code>22</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 162:</span> <code> cmp r12,5</code> — Compara <code>r12</code> com <code>5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 163:</span> <code> jge ..@22.fim</code> — Salta direto para <code>..@22.fim</code> pois <code>10 &gt;= 5</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 164:</span> <code>%line 109+1 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 165:</span> <code> mov al, 'X'</code> — Instrução não executada.</li>
+            <li class="line-item"><span class="line-label">Linha 166:</span> <code> call print_char</code> — Chamada não executada.</li>
+            <li class="line-item"><span class="line-label">Linha 167:</span> <code>..@22.passo:</code> — Passo do contexto <code>22</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 168:</span> <code>%line 111+0 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 169:</span> <code> add r12, 1</code> — Incrementa <code>r12</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 170:</span> <code> jmp ..@22.inicio</code> — Volta ao início do contexto <code>22</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 171:</span> <code>..@22.fim:</code> — Fim do contexto <code>22</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 172:</span> <code>%line 112+1 teste_for.asm</code> — Marcador de linha.</li>
+            <li class="line-item"><span class="line-label">Linha 174:</span> <code> mov rsi, msg_ok</code> — Ponteiro de <code>msg_ok</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 175:</span> <code> mov rdx, len_ok</code> — Tamanho de <code>msg_ok</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 176:</span> <code> call print_str</code> — Imprime <code>"(ok)\n"</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 179:</span> <code> mov rax, 60</code> — Seleciona <code>sys_exit</code> (<code>60</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 180:</span> <code> xor rdi, rdi</code> — Código de saída <code>0</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 181:</span> <code> syscall</code> — Encerra o processo.</li>
+            <li class="line-item"><span class="line-label">Linha 186:</span> <code>print_str:</code> — Sub-rotina expandida de escrita de string.</li>
+            <li class="line-item"><span class="line-label">Linha 187:</span> <code> push rax</code> — Salva <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 188:</span> <code> push rdi</code> — Salva <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 189:</span> <code> push rcx</code> — Salva <code>rcx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 190:</span> <code> push r11</code> — Salva <code>r11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 191:</span> <code> mov rax, 1</code> — Seleciona <code>sys_write</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 192:</span> <code> mov rdi, 1</code> — Seleciona <code>stdout</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 193:</span> <code> syscall</code> — Executa escrita.</li>
+            <li class="line-item"><span class="line-label">Linha 194:</span> <code> pop r11</code> — Restaura <code>r11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 195:</span> <code> pop rcx</code> — Restaura <code>rcx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 196:</span> <code> pop rdi</code> — Restaura <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 197:</span> <code> pop rax</code> — Restaura <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 198:</span> <code> ret</code> — Retorna de <code>print_str</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 200:</span> <code>print_char:</code> — Sub-rotina expandida de escrita de caractere.</li>
+            <li class="line-item"><span class="line-label">Linha 201:</span> <code> push rax</code> — Salva <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 202:</span> <code> push rdi</code> — Salva <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 203:</span> <code> push rsi</code> — Salva <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 204:</span> <code> push rdx</code> — Salva <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 205:</span> <code> push rcx</code> — Salva <code>rcx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 206:</span> <code> push r11</code> — Salva <code>r11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 207:</span> <code> mov [char_buf], al</code> — Grava byte em <code>char_buf</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 208:</span> <code> mov rax, 1</code> — Seleciona <code>sys_write</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 209:</span> <code> mov rdi, 1</code> — Seleciona <code>stdout</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 210:</span> <code> mov rsi, char_buf</code> — Ponteiro do buffer.</li>
+            <li class="line-item"><span class="line-label">Linha 211:</span> <code> mov rdx, 1</code> — Tamanho de <code>1</code> byte.</li>
+            <li class="line-item"><span class="line-label">Linha 212:</span> <code> syscall</code> — Executa escrita.</li>
+            <li class="line-item"><span class="line-label">Linha 213:</span> <code> pop r11</code> — Restaura <code>r11</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 214:</span> <code> pop rcx</code> — Restaura <code>rcx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 215:</span> <code> pop rdx</code> — Restaura <code>rdx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 216:</span> <code> pop rsi</code> — Restaura <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 217:</span> <code> pop rdi</code> — Restaura <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 218:</span> <code> pop rax</code> — Restaura <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 219:</span> <code> ret</code> — Retorna de <code>print_char</code>.</li>
+          </ul>
+        </article>
+        <div class="topic-footer-cite">[cite: 1]</div>
+      </section>
+
+      <!-- TÓPICO: filtro_xor.asm -->
+      <section id="topico-filtro-xor" class="file-topic">
+        <div class="topic-header">
+          <h2 class="topic-title">Tópico: filtro_xor.asm</h2>
+          <span class="file-pill">filtro_xor.asm</span>
+        </div>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 1: Constantes, mensagens de status e buffer de 4 KB</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 1:</span> <code>section .data</code> — Inicia a seção de dados inicializados.</li>
+            <li class="line-item"><span class="line-label">Linha 2:</span> <code>    arq_entrada db "entrada.txt", 0</code> — Nome do arquivo de entrada terminado em byte nulo (<code>0</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 3:</span> <code>    arq_saida   db "saida.txt", 0</code> — Nome do arquivo de saída terminado em byte nulo (<code>0</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 5:</span> <code>    XOR_KEY     equ 0x5A        ; Chave fixa de 1 byte (01011010 em binario)</code> — Define a chave simétrica de 1 byte (<code>0x5A</code>) para aplicação e reversão do filtro XOR.</li>
+            <li class="line-item"><span class="line-label">Linha 7:</span> <code>    msg_ok      db "Cifra XOR aplicada com sucesso em 'saida.txt'.", 10</code> — Mensagem exibida ao concluir o processamento.</li>
+            <li class="line-item"><span class="line-label">Linha 8:</span> <code>    len_ok      equ $ - msg_ok</code> — Tamanho de <code>msg_ok</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 10:</span> <code>    msg_err_in  db "Erro: nao foi possivel abrir 'entrada.txt'.", 10</code> — Mensagem de falha ao abrir o arquivo de entrada.</li>
+            <li class="line-item"><span class="line-label">Linha 11:</span> <code>    len_err_in  equ $ - msg_err_in</code> — Tamanho de <code>msg_err_in</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 13:</span> <code>    msg_err_out db "Erro: nao foi possivel criar 'saida.txt'.", 10</code> — Mensagem de falha ao criar/abrir o arquivo de saída.</li>
+            <li class="line-item"><span class="line-label">Linha 14:</span> <code>    len_err_out equ $ - msg_err_out</code> — Tamanho de <code>msg_err_out</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 16:</span> <code>    msg_err_io  db "Erro durante leitura ou escrita do arquivo.", 10</code> — Mensagem de falha em operações de leitura ou gravação.</li>
+            <li class="line-item"><span class="line-label">Linha 17:</span> <code>    len_err_io  equ $ - msg_err_io</code> — Tamanho de <code>msg_err_io</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 19:</span> <code>section .bss</code> — Inicia a seção de dados não inicializados.</li>
+            <li class="line-item"><span class="line-label">Linha 20:</span> <code>    BUFFER_SIZE equ 4096</code> — Define o tamanho do bloco de leitura/escrita em <code>4096</code> bytes.</li>
+            <li class="line-item"><span class="line-label">Linha 21:</span> <code>    buffer      resb BUFFER_SIZE</code> — Reserva <code>4096</code> bytes na memória para armazenar cada bloco lido.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 2: Abertura dos descritores de entrada e saída (sys_open)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 23:</span> <code>section .text</code> — Inicia a seção de código.</li>
+            <li class="line-item"><span class="line-label">Linha 24:</span> <code>    global _start</code> — Exporta o ponto de entrada `_start`.</li>
+            <li class="line-item"><span class="line-label">Linha 26:</span> <code>_start:</code> — Início do programa.</li>
+            <li class="line-item"><span class="line-label">Linha 28:</span> <code>    mov rax, 2</code> — Seleciona <code>sys_open</code> (<code>2</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 29:</span> <code>    mov rdi, arq_entrada</code> — Passa o nome de <code>entrada.txt</code> em <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 30:</span> <code>    mov rsi, 0                  ; O_RDONLY</code> — Abre em modo somente leitura (<code>O_RDONLY = 0</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 31:</span> <code>    xor rdx, rdx</code> — Zera <code>rdx</code> (modo não aplicável na abertura para leitura).</li>
+            <li class="line-item"><span class="line-label">Linha 32:</span> <code>    syscall</code> — Invoca o kernel para abrir <code>entrada.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 34:</span> <code>    cmp rax, 0</code> — Avalia o descritor ou código de erro retornado em <code>rax</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 35:</span> <code>    jl .erro_entrada</code> — Desvia para <code>.erro_entrada</code> se <code>rax &lt; 0</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 36:</span> <code>    mov r12, rax                ; r12 = fd_entrada</code> — Salva o descritor de <code>entrada.txt</code> em <code>r12</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 39:</span> <code>    mov rax, 2</code> — Seleciona <code>sys_open</code> (<code>2</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 40:</span> <code>    mov rdi, arq_saida</code> — Passa o nome de <code>saida.txt</code> em <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 41:</span> <code>    mov rsi, 0x241              ; O_WRONLY (1) | O_CREAT (64) | O_TRUNC (512)</code> — Configura escrita, criação se inexistente e truncamento se existente (<code>0x241</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 42:</span> <code>    mov rdx, 0644o              ; permissoes rw-r--r-- em octal</code> — Define permissões POSIX <code>0644</code> em octal.</li>
+            <li class="line-item"><span class="line-label">Linha 43:</span> <code>    syscall</code> — Invoca o kernel para criar/abrir <code>saida.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 45:</span> <code>    cmp rax, 0</code> — Verifica se a abertura/criação foi bem-sucedida.</li>
+            <li class="line-item"><span class="line-label">Linha 46:</span> <code>    jl .erro_saida</code> — Desvia para <code>.erro_saida</code> se <code>rax &lt; 0</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 47:</span> <code>    mov r13, rax                ; r13 = fd_saida</code> — Salva o descritor de <code>saida.txt</code> em <code>r13</code>.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 3: Processamento em blocos (sys_read, filtro XOR e sys_write)</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 50:</span> <code>.loop_leitura:</code> — Início do laço de leitura e gravação por blocos.</li>
+            <li class="line-item"><span class="line-label">Linha 51:</span> <code>    mov rax, 0                  ; sys_read</code> — Seleciona <code>sys_read</code> (<code>0</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 52:</span> <code>    mov rdi, r12                ; fd_entrada</code> — Seleciona o descritor de entrada.</li>
+            <li class="line-item"><span class="line-label">Linha 53:</span> <code>    mov rsi, buffer             ; endereco do buffer na RAM</code> — Define o buffer de destino.</li>
+            <li class="line-item"><span class="line-label">Linha 54:</span> <code>    mov rdx, BUFFER_SIZE        ; limite maximo (4096 bytes)</code> — Limita a leitura ao tamanho do buffer (<code>4096</code> bytes).</li>
+            <li class="line-item"><span class="line-label">Linha 55:</span> <code>    syscall</code> — Lê até <code>4096</code> bytes do arquivo de entrada.</li>
+            <li class="line-item"><span class="line-label">Linha 57:</span> <code>    cmp rax, 0</code> — Verifica o número de bytes lidos ou erro.</li>
+            <li class="line-item"><span class="line-label">Linha 58:</span> <code>    je .concluido               ; 0 = EOF (fim do arquivo)</code> — Encerra o loop ao atingir EOF (<code>rax == 0</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 59:</span> <code>    jl .erro_io                 ; negativo = erro de leitura</code> — Trata falha de leitura (<code>rax &lt; 0</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 61:</span> <code>    mov r14, rax                ; r14 = quantidade real de bytes lidos</code> — Armazena o total real de bytes lidos no bloco atual.</li>
+            <li class="line-item"><span class="line-label">Linha 64:</span> <code>    mov rdi, buffer</code> — Passa o endereço do buffer em <code>rdi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 65:</span> <code>    mov rsi, r14</code> — Passa a quantidade de bytes válidos em <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 66:</span> <code>    call aplicar_filtro_xor</code> — Aplica o XOR byte a byte diretamente no buffer.</li>
+            <li class="line-item"><span class="line-label">Linha 69:</span> <code>    mov rax, 1                  ; sys_write</code> — Seleciona <code>sys_write</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 70:</span> <code>    mov rdi, r13                ; fd_saida</code> — Seleciona o descritor de saída.</li>
+            <li class="line-item"><span class="line-label">Linha 71:</span> <code>    mov rsi, buffer</code> — Passa o buffer transformado.</li>
+            <li class="line-item"><span class="line-label">Linha 72:</span> <code>    mov rdx, r14                ; grava exatamente a quantidade lida</code> — Grava apenas os <code>r14</code> bytes lidos (evitando lixo no último bloco).</li>
+            <li class="line-item"><span class="line-label">Linha 73:</span> <code>    syscall</code> — Escreve o bloco cifrado em <code>saida.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 75:</span> <code>    cmp rax, 0</code> — Verifica se a escrita foi bem-sucedida.</li>
+            <li class="line-item"><span class="line-label">Linha 76:</span> <code>    jl .erro_io</code> — Desvia para <code>.erro_io</code> em caso de falha na escrita.</li>
+            <li class="line-item"><span class="line-label">Linha 78:</span> <code>    jmp .loop_leitura</code> — Repete o ciclo para o próximo bloco.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 4: Fechamento de descritores (sys_close) e encerramento com sucesso</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 80:</span> <code>.concluido:</code> — Rótulo de finalização após leitura completa do arquivo.</li>
+            <li class="line-item"><span class="line-label">Linha 82:</span> <code>    mov rax, 3</code> — Seleciona <code>sys_close</code> (<code>3</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 83:</span> <code>    mov rdi, r12</code> — Passa o descritor de entrada.</li>
+            <li class="line-item"><span class="line-label">Linha 84:</span> <code>    syscall</code> — Fecha <code>entrada.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 86:</span> <code>    mov rax, 3</code> — Seleciona <code>sys_close</code> (<code>3</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 87:</span> <code>    mov rdi, r13</code> — Passa o descritor de saída.</li>
+            <li class="line-item"><span class="line-label">Linha 88:</span> <code>    syscall</code> — Fecha <code>saida.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 91:</span> <code>    mov rax, 1</code> — Seleciona <code>sys_write</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 92:</span> <code>    mov rdi, 1</code> — Seleciona <code>stdout</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 93:</span> <code>    mov rsi, msg_ok</code> — Carrega mensagem de sucesso.</li>
+            <li class="line-item"><span class="line-label">Linha 94:</span> <code>    mov rdx, len_ok</code> — Carrega tamanho de <code>msg_ok</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 95:</span> <code>    syscall</code> — Exibe a confirmação em <code>stdout</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 98:</span> <code>    mov rax, 60</code> — Seleciona <code>sys_exit</code> (<code>60</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 99:</span> <code>    xor rdi, rdi</code> — Código de saída <code>0</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 100:</span> <code>    syscall</code> — Encerra o programa com sucesso.</li>
+          </ul>
+        </article>
+
+        <article class="logic-block">
+          <h3>Bloco de Lógica 5: Tratamento de erros e sub-rotina aplicar_filtro_xor</h3>
+          <ul class="line-list">
+            <li class="line-item"><span class="line-label">Linha 103:</span> <code>.erro_entrada:</code> — Trata falha na abertura de <code>entrada.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 104:</span> <code>    mov rsi, msg_err_in</code> — Carrega mensagem de erro de entrada.</li>
+            <li class="line-item"><span class="line-label">Linha 105:</span> <code>    mov rdx, len_err_in</code> — Carrega tamanho da mensagem.</li>
+            <li class="line-item"><span class="line-label">Linha 106:</span> <code>    jmp .imprimir_erro</code> — Encaminha para exibição em <code>stderr</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 108:</span> <code>.erro_saida:</code> — Trata falha ao criar/abrir <code>saida.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 109:</span> <code>    mov rax, 3                  ; fecha fd_entrada ja aberto</code> — Seleciona <code>sys_close</code> (<code>3</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 110:</span> <code>    mov rdi, r12</code> — Seleciona o descritor aberto de <code>entrada.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 111:</span> <code>    syscall</code> — Fecha <code>entrada.txt</code> antes de abortar.</li>
+            <li class="line-item"><span class="line-label">Linha 112:</span> <code>    mov rsi, msg_err_out</code> — Carrega mensagem de erro de saída.</li>
+            <li class="line-item"><span class="line-label">Linha 113:</span> <code>    mov rdx, len_err_out</code> — Carrega tamanho da mensagem.</li>
+            <li class="line-item"><span class="line-label">Linha 114:</span> <code>    jmp .imprimir_erro</code> — Encaminha para exibição em <code>stderr</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 116:</span> <code>.erro_io:</code> — Trata erro de leitura ou escrita durante o loop.</li>
+            <li class="line-item"><span class="line-label">Linha 117:</span> <code>    mov rax, 3                  ; fecha fd_entrada</code> — Seleciona <code>sys_close</code> (<code>3</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 118:</span> <code>    mov rdi, r12</code> — Seleciona <code>entrada.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 119:</span> <code>    syscall</code> — Fecha <code>entrada.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 120:</span> <code>    mov rax, 3                  ; fecha fd_saida</code> — Seleciona <code>sys_close</code> (<code>3</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 121:</span> <code>    mov rdi, r13</code> — Seleciona <code>saida.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 122:</span> <code>    syscall</code> — Fecha <code>saida.txt</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 123:</span> <code>    mov rsi, msg_err_io</code> — Carrega mensagem de erro de E/S.</li>
+            <li class="line-item"><span class="line-label">Linha 124:</span> <code>    mov rdx, len_err_io</code> — Carrega tamanho da mensagem.</li>
+            <li class="line-item"><span class="line-label">Linha 126:</span> <code>.imprimir_erro:</code> — Rotina comum de relatório de erro e encerramento com falha.</li>
+            <li class="line-item"><span class="line-label">Linha 127:</span> <code>    mov rax, 1                  ; sys_write</code> — Seleciona <code>sys_write</code> (<code>1</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 128:</span> <code>    mov rdi, 2                  ; stderr</code> — Envia a mensagem para <code>stderr</code> (descritor <code>2</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 129:</span> <code>    syscall</code> — Escreve a mensagem de erro.</li>
+            <li class="line-item"><span class="line-label">Linha 131:</span> <code>    mov rax, 60                 ; sys_exit</code> — Seleciona <code>sys_exit</code> (<code>60</code>).</li>
+            <li class="line-item"><span class="line-label">Linha 132:</span> <code>    mov rdi, 1                  ; codigo de erro 1</code> — Retorna código de saída <code>1</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 133:</span> <code>    syscall</code> — Encerra o processo com erro.</li>
+            <li class="line-item"><span class="line-label">Linha 139:</span> <code>aplicar_filtro_xor:</code> — Sub-rotina que aplica XOR em cada byte válido do buffer.</li>
+            <li class="line-item"><span class="line-label">Linha 140:</span> <code>    xor rcx, rcx                ; i = 0</code> — Inicializa índice <code>rcx = 0</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 142:</span> <code>.loop:</code> — Início do laço byte a byte.</li>
+            <li class="line-item"><span class="line-label">Linha 143:</span> <code>    cmp rcx, rsi                ; i &gt;= len?</code> — Compara índice <code>rcx</code> com o tamanho válido <code>rsi</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 144:</span> <code>    jge .fim</code> — Encerra o laço quando todos os bytes válidos forem processados.</li>
+            <li class="line-item"><span class="line-label">Linha 145:</span> <code>    xor byte [rdi + rcx], XOR_KEY</code> — Aplica XOR bitwise com <code>0x5A</code> diretamente no byte em <code>rdi + rcx</code>.</li>
+            <li class="line-item"><span class="line-label">Linha 146:</span> <code>    inc rcx</code> — Avança para o próximo byte.</li>
+            <li class="line-item"><span class="line-label">Linha 147:</span> <code>    jmp .loop</code> — Retorna para testar o próximo byte.</li>
+            <li class="line-item"><span class="line-label">Linha 149:</span> <code>.fim:</code> — Rótulo de término da sub-rotina.</li>
+            <li class="line-item"><span class="line-label">Linha 150:</span> <code>    ret</code> — Retorna ao chamador.</li>
+          </ul>
+        </article>
+        <div class="topic-footer-cite">[cite: 2]</div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

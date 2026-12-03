@@ -1,0 +1,13 @@
+Bom dia professor, este e' a atividade do grupo 11 para o preprocessador 1 e montador 7:
+Enzo Bittencourt Luz - montador 7 - leitura de arquivo
+Natalia Leal - preprocessamento 1 - macros for
+Carlos Luan - montador 7 - cifra xor
+Luiz Soaris - preprocessamento 1 - testes for 
+
+;-----------------------------------------------------------------------
+montador 7 utiliza entrada.txt do mesmo diretorio para aplicar o filtro
+
+for macros contem apenas as macros e testes for incluem for macros
+
+expandido.asm mostra tester for utilizando as macros
+;-----------------------------------------------------------------------
