@@ -1,5 +1,0 @@
-Compilar (Linux):   g++ -std=c++11 -O2 main.cpp -o jvm -pthread
-Compilar (Windows): x86_64-w64-mingw32-g++ -std=c++11 -O2 -static main.cpp -o main.exe
-Executar:           ./jvm Garagem.class
-Testes (precisa de JDK 8): python3 testes/testar.py --jvm ./jvm
-Observacao: main.exe foi testado apenas sob Wine.
