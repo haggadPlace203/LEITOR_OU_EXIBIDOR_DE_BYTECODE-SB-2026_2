@@ -28,11 +28,11 @@ void executar_frame(VMContext& ctx) {
         std::cout << "PC: " << std::dec << std::setw(4) << std::setfill('0') << (ctx.pc - 1)
                   << " | Opcode: 0x" << std::hex << std::uppercase << std::setw(2) << std::setfill('0') 
                   << static_cast<int>(opcode) << std::dec << " | PILHA = [";
-        for(int m = 0;m <= ctx.pilha.size();m++){
+        for (int m = 0; m < static_cast<int>(ctx.pilha.size()); m++) {
             std::cout << ctx.pilha[m] << " ";
         }
         std::cout << "] | LOCAIS = [";
-        for(int m = 0;m <= ctx.locais.size();m++){
+        for (int m = 0; m < static_cast<int>(ctx.locais.size()); m++) {
             std::cout << ctx.locais[m] << " ";
         }
         std::cout << "] | TOPO = " << ctx.topo_pilha;
@@ -103,6 +103,7 @@ int main(int argc, char* argv[]) {
         main_class
     );
     ctx_main.set_local(0, 1);
+    ctx_main.dispatcher_frame = executar_frame;
 
     executar_frame(ctx_main);
 
