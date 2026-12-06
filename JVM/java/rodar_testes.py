@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 
-#!/usr/bin/env python3
+#/*==================================================*/
+#/*  Informações sobre o desenvolvedor & assinatura  */
+#/* Carlos Luan Silva Pereira,Luiz Fernando C. Soaris*/
+#/* Natalia Leal e Enzo Luz -  Eng. Mecatrônica      */
+#/*       Estudante da Universidade da Brasília      */
+#/*           Brasília - DF - 06/11/2026             */
+#/*==================================================*/
+
+
 """Compara a saida do interpretador com a do Java real em tabela lado a lado.
 
 Uso (dentro da pasta dos testes):  python rodar_testes.py [caminho_do_interpretador]

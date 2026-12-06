@@ -1,8 +1,9 @@
 /*==================================================*/
 /*  Informações sobre o desenvolvedor & assinatura  */
-/*   Carlos Luan Silva Pereira - Eng. Mecatrônica   */
-/*       Estudante da Universidade de Brasília      */
-/*           Brasília - DF - 01/12/2026             */
+/* Carlos Luan Silva Pereira,Luiz Fernando C. Soaris*/
+/* Natalia Leal e Enzo Luz -  Eng. Mecatrônica      */
+/*       Estudante da Universidade da Brasília      */
+/*           Brasília - DF - 28/11/2026             */
 /*==================================================*/
 
 #ifndef BYTECODE_H

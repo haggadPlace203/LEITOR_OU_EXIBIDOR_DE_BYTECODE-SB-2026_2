@@ -1,4 +1,12 @@
 /*==================================================*/
+/*  Informações sobre o desenvolvedor & assinatura  */
+/* Carlos Luan Silva Pereira,Luiz Fernando C. Soaris*/
+/* Natalia Leal e Enzo Luz -  Eng. Mecatrônica      */
+/*       Estudante da Universidade da Brasília      */
+/*           Brasília - DF - 01/12/2026             */
+/*==================================================*/
+
+/*==================================================*/
 /*   Metodos do Java implementados em C++           */
 /*   (Object, String, StringBuilder, Math, erros,   */
 /*    System.out e classes de Integer, Long etc.)   */
