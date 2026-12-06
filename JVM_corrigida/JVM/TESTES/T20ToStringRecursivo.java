@@ -1,0 +1,1 @@
+public class T20ToStringRecursivo { public String toString(){ return "x"+this; } public static void main(String[] a){ try{ System.out.println(new T20ToStringRecursivo()); }catch(StackOverflowError e){ System.out.println("soe"); } System.out.println("fim"); } }

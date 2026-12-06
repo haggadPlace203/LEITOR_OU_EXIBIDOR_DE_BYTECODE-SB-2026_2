@@ -1,0 +1,1 @@
+public class T18ClinitErro { static class R{ static int x=1/0; static void f(){} } public static void main(String[] a){ System.out.println("a"); try{ R.f(); }catch(ExceptionInInitializerError e){ System.out.println("EIIE " + e.getCause()); } System.out.println("b"); } }
