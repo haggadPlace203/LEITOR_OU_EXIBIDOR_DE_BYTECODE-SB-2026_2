@@ -6,6 +6,37 @@
 <title>Guia da JVM em C++</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@600;800&display=swap">
 <style>
+.rodape-assinatura {
+  max-width: 900px;
+  margin: 40px auto 20px auto;
+  padding: 24px 20px;
+  text-align: center;
+  background-color: rgba(30, 41, 59, 0.45); /* Card escuro sutil, igual aos blocos de cima */
+  border: 1px solid #334155; /* Borda discreta para dar acabamento */
+  border-radius: 12px; /* Cantos arredondados iguais aos dos cards */
+  color: #f8fafc; /* Texto principal quase branco puro (alto contraste) */
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  font-weight: 500; /* Deixa a fonte um pouco mais encorpada */
+  line-height: 1.7;
+}
+
+.rodape-assinatura p {
+  margin: 6px 0;
+}
+
+.rodape-assinatura strong {
+  color: #38bdf8; /* Destaca "Desenvolvido por:" no mesmo tom azul-ciano da página */
+  font-weight: 700;
+}
+
+.rodape-assinatura small {
+  color: #cbd5e1; /* Mantém a data e local bem legíveis */
+  font-size: 13.5px;
+}
+
+
+
 /* layout: cabeçalho com bytes reais, abas fixas, conteúdo em uma coluna larga */
 :root{--bg:#f4f6f8;--card:#fff;--ink:#182230;--soft:#566477;--line:#d6dde6;--accent:#0b6e75;--warm:#a85b00;--bad:#a93438;--good:#216e43;--code:#14202e;--codeink:#e4edf5;
 --sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",Consolas,monospace;color-scheme:light}
@@ -604,5 +635,11 @@ tr{transition:background .2s}tr:hover td{background:color-mix(in srgb,var(--acce
   },110);
 })();
 </script>
+<footer class="rodape-assinatura">
+  <p><strong>Desenvolvido por:</strong> Carlos Luan, Luiz Fernando, Natalia Leal e Enzo Luz</p>
+  <p>Engenharia Mecatrônica — Estudantes da Universidade de Brasília (UnB)</p>
+  <p>Disciplina — Software Básico 2026/2</p>
+  <p><small>Brasília - DF • 06/12/2026</small></p>
+</footer>
 </body>
 </html>
