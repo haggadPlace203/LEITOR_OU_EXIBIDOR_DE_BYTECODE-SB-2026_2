@@ -7,7 +7,7 @@ O software atua como uma ferramenta de engenharia reversa e análise estática, 
 ## 🌐 Guia Interativo da JVM
 Acesse a documentação visual do projeto clicando no link abaixo:
 
-👉 **[Abrir Guia da JVM em C++](https://haggadplace203.github.io/LEITOR_OU_EXIBIDOR_BYTECODE-SB-2026_2/guia_jvm.html)**
+👉 **[Abrir Guia da JVM em C++](https://haggadplace203.github.io/LEITOR_OU_EXIBIDOR_DE_BYTECODE-SB-2026_2/JVM/guia_jvm.html)**
 
 
 ## 🔍 Funcionalidades Principais
