@@ -4,6 +4,12 @@ Este é um programa desenvolvido em **C++** projetado para ler, analisar e exibi
 
 O software atua como uma ferramenta de engenharia reversa e análise estática, traduzindo o fluxo de bytes de um arquivo compilado pelo Java (`javac`) em informações textuais legíveis. Ele expõe toda a arquitetura interna do arquivo, incluindo tabelas de constantes, estruturas de classes, atributos, métodos e as instruções de bytecode associadas.
 
+## 🌐 Guia Interativo da JVM
+Acesse a documentação visual do projeto clicando no link abaixo:
+
+👉 **[Abrir Guia da JVM em C++](https://github.io)**
+
+
 ## 🔍 Funcionalidades Principais
 
 *   **Verificação de Assinatura e Versão:** Validação do número mágico (*Magic Number* `0xCAFEBABE`) e identificação das versões maior (*major version*) e menor (*minor version*) do compilador Java utilizado.
