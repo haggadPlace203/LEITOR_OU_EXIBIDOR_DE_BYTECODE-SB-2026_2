@@ -240,8 +240,6 @@ inline ClassFile carregar_classe(const std::string& class_route) {
             case 7:  // CONSTANT_Class
             case 8:  // CONSTANT_String
             case 16: // CONSTANT_MethodType
-            case 19: // CONSTANT_Module
-            case 20: // CONSTANT_Package
                 classe.constant_pool[i].index1 = read_u2(file);
                 break;
 
@@ -249,7 +247,6 @@ inline ClassFile carregar_classe(const std::string& class_route) {
             case 10: // CONSTANT_Methodref
             case 11: // CONSTANT_InterfaceMethodref
             case 12: // CONSTANT_NameAndType
-            case 17: // CONSTANT_Dynamic
             case 18: // CONSTANT_InvokeDynamic
                 classe.constant_pool[i].index1 = read_u2(file);
                 classe.constant_pool[i].index2 = read_u2(file);

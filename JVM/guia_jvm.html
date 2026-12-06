@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia da JVM em C++</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@600;800&display=swap">
+<style>
+/* layout: cabeçalho com bytes reais, abas fixas, conteúdo em uma coluna larga */
+:root{--bg:#f4f6f8;--card:#fff;--ink:#182230;--soft:#566477;--line:#d6dde6;--accent:#0b6e75;--warm:#a85b00;--bad:#a93438;--good:#216e43;--code:#14202e;--codeink:#e4edf5;
+--sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",Consolas,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f161f;--card:#17212d;--ink:#e6edf4;--soft:#9fb0c3;--line:#2b3a4b;--accent:#4cc4c9;--warm:#f0a54a;--bad:#f28b8e;--good:#6fcf97;--code:#0a1119;--codeink:#dbe7f2;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f161f;--card:#17212d;--ink:#e6edf4;--soft:#9fb0c3;--line:#2b3a4b;--accent:#4cc4c9;--warm:#f0a54a;--bad:#f28b8e;--good:#6fcf97;--code:#0a1119;--codeink:#dbe7f2;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans)}
+.wrap{max-width:940px;margin:0 auto;padding:0 18px}
+h1,h2,h3{line-height:1.25;text-wrap:balance}
+h1{font-size:2rem;margin:0 0 6px}h2{font-size:1.4rem;margin:30px 0 10px}h3{font-size:1.05rem;margin:22px 0 6px}
+p,li{max-width:68ch}
+code{font-family:var(--mono);font-size:.9em}
+pre{background:var(--code);color:var(--codeink);border-radius:8px;padding:14px 16px;overflow-x:auto;font:13.5px/1.55 var(--mono);margin:8px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+
+<style>
+header{padding:30px 0 16px}
+header p{margin:0;color:var(--soft)}
+.bytes{font:600 13px var(--mono);color:var(--accent);letter-spacing:.08em;margin-bottom:8px}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:2px;overflow-x:auto}
+nav button{font:500 15px var(--sans);background:none;border:0;border-bottom:3px solid transparent;color:var(--soft);padding:12px 14px;cursor:pointer;white-space:nowrap}
+nav button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+main{padding-bottom:60px}
+section[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin:14px 0}
+.card h3{margin-top:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:15px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.flow div{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:8px;padding:8px 12px;font-weight:600}
+.flow small{display:block;font-weight:400;color:var(--soft)}
+.flow span{color:var(--soft)}
+.nota{border-left:4px solid var(--warm);background:var(--card);padding:10px 14px;margin:16px 0;border-radius:0 8px 8px 0}
+</style>
+
+<header class="hero">
+  <canvas id="chuva" aria-hidden="true"></canvas>
+  <div class="wrap herogrid">
+    <div>
+      <div class="bytes" aria-hidden="true">CA FE BA BE 00 00 00 34</div>
+      <h1>Guia da <em>JVM</em> em C++</h1>
+      <p>Como rodar, como funciona por dentro e o que os testes mostram. Projeto SB 2026/2, código original de Carlos Luan Silva Pereira (UnB). Versão corrigida em 06/12/2026.</p>
+      <div class="acoes">
+        <button class="cta" data-ir="passo">Ver rodando passo a passo</button>
+        <button class="cta fantasma" data-ir="rodar">Como instalar</button>
+        <button class="cta fantasma" id="tema">Trocar tema</button>
+      </div>
+      <div class="numeros">
+        <div><b data-conta="24">24</b><span>testes iguais ao Java</span></div>
+        <div><b data-conta="17">17</b><span>problemas corrigidos</span></div>
+        <div><b data-conta="6">6</b><span>arquivos de código</span></div>
+      </div>
+    </div>
+    <div class="term" aria-label="Exemplo de uso no terminal">
+      <div class="barra"><i></i><i></i><i></i><span>exemplo no terminal</span></div>
+      <pre id="termo">PS JVM&gt; javac Soma.java
+PS JVM&gt; .\main.exe --limpo Soma.class
+20</pre>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="Seções"><div class="wrap" role="tablist">
+  <button role="tab" data-tab="inicio">Início</button>
+  <button role="tab" data-tab="rodar">Como rodar</button>
+  <button role="tab" data-tab="funciona">Como funciona</button>
+  <button role="tab" data-tab="passo">Passo a passo</button>
+  <button role="tab" data-tab="testes">Testes</button>
+  <button role="tab" data-tab="limites">Limites</button>
+</div></nav>
+
+<main class="wrap">
+
+<section id="inicio" role="tabpanel">
+  <h2>O que é este programa</h2>
+  <p>Quando você compila um programa Java, o resultado é um arquivo <code>.class</code>. Ele contém o <strong>bytecode</strong>, uma lista de instruções simples que o computador não entende sozinho. Quem entende é uma <strong>JVM</strong> (Máquina Virtual Java).</p>
+  <p>Este projeto é uma JVM pequena, escrita em C++. Ela faz duas coisas:</p>
+  <div class="grid">
+    <div class="card"><h3>Mostra o que há no arquivo</h3>Exibe informações da classe, a tabela de constantes e cada instrução executada.</div>
+    <div class="card"><h3>Executa o programa</h3>Roda o método <code>main</code> e imprime o que o programa Java imprimiria.</div>
+  </div>
+  <h2>O caminho de um programa</h2>
+  <div class="flow viva">
+    <div>Soma.java<small>o que você escreve</small></div><span>→ javac →</span>
+    <div>Soma.class<small>bytecode</small></div><span>→ main.exe →</span>
+    <div>20<small>resultado na tela</small></div>
+  </div>
+</section>
+
+<section id="rodar" role="tabpanel" hidden>
+  <h2>O que instalar (Windows)</h2>
+  <div class="scroll"><table>
+    <tr><th>Programa</th><th>Para quê</th><th>Como conferir</th></tr>
+    <tr><td>JDK (Java)</td><td>Transformar <code>.java</code> em <code>.class</code></td><td><code>javac -version</code></td></tr>
+    <tr><td>MinGW (g++)</td><td>Compilar a JVM. Só é preciso se você mudar o código</td><td><code>g++ --version</code></td></tr>
+    <tr><td>Python</td><td>Opcional, para os testes automáticos</td><td><code>python --version</code></td></tr>
+  </table></div>
+
+  <h2>Passo a passo</h2>
+  <p>Abra o terminal dentro da pasta <code>JVM</code>.</p>
+  <h3>1. Compilar a JVM</h3>
+  <p>O pacote já traz um <code>main.exe</code> pronto. Para gerar de novo:</p>
+  <pre data-copy>g++ -std=c++11 -O2 -static main.cpp -o main.exe</pre>
+  <h3>2. Escrever um programa Java</h3>
+  <p>Salve como <code>Soma.java</code>. O nome do arquivo precisa ser igual ao da classe.</p>
+  <pre data-copy>public class Soma {
+    public static void main(String[] args) {
+        int a = 15;
+        int b = 5;
+        int resultado = a + b;
+        System.out.println(resultado);
+    }
+}</pre>
+  <h3>3. Compilar o programa Java</h3>
+  <pre data-copy>javac Soma.java</pre>
+  <h3>4. Executar na nossa JVM</h3>
+  <p>Só o resultado do programa:</p>
+  <pre data-copy>.\main.exe --limpo Soma.class</pre>
+  <p>Resultado mais os detalhes internos:</p>
+  <pre data-copy>.\main.exe Soma.class</pre>
+  <p>No modo detalhado, cada texto impresso aparece como <code>System.out =&gt; {20@0X0A@}</code>. O <code>@0X0A@</code> marca a quebra de linha.</p>
+
+  <h2>Se der erro</h2>
+  <div class="scroll"><table>
+    <tr><th>Mensagem</th><th>O que fazer</th></tr>
+    <tr><td><code>javac</code> não é reconhecido</td><td>Instale o JDK e adicione a pasta <code>bin</code> dele ao PATH.</td></tr>
+    <tr><td><code>Nao foi possivel carregar a classe</code></td><td>Confira o nome e se o <code>.class</code> está na pasta indicada.</td></tr>
+    <tr><td><code>NoSuchMethodError ... nao suportado</code></td><td>O programa usa um recurso que a JVM não tem. Veja a aba Limites.</td></tr>
+  </table></div>
+</section>
+
+<section id="funciona" role="tabpanel" hidden>
+  <h2>As peças do código</h2>
+  <div class="flow viva" id="tubo">
+    <div>CARREGADOR<small>lê o arquivo</small></div><span>→</span>
+    <div>LIGADOR<small>guarda as classes</small></div><span>→</span>
+    <div>main.cpp<small>executa instrução por instrução</small></div><span>→</span>
+    <div>BYTECODE<small>faz cada instrução</small></div>
+  </div>
+  <div class="scroll"><table>
+    <tr><th>Arquivo</th><th>Em palavras simples</th></tr>
+    <tr><td><code>CARREGADOR.h</code></td><td>Abre o <code>.class</code> e separa as partes dele.</td></tr>
+    <tr><td><code>LIGADOR.h</code></td><td>Procura outras classes quando o programa precisa e evita carregar duas vezes.</td></tr>
+    <tr><td><code>METODOS.h</code></td><td>É a memória: objetos, listas, textos, variáveis <code>static</code> e herança.</td></tr>
+    <tr><td><code>BYTECODE.h</code></td><td>Uma função para cada instrução, ligadas por uma tabela.</td></tr>
+    <tr><td><code>NATIVOS.h</code></td><td>Partes prontas do Java refeitas em C++: <code>println</code>, <code>String</code>, <code>Math</code>.</td></tr>
+    <tr><td><code>main.cpp</code></td><td>Começa tudo e mantém o laço de execução.</td></tr>
+  </table></div>
+
+  <h2>1. Ler o arquivo .class</h2>
+  <p>O arquivo é uma sequência de bytes com ordem fixa. Estes são os primeiros bytes reais do <code>Soma.class</code> compilado para Java 8:</p>
+  <p>Toque em um grupo para ver o que ele significa.</p>
+  <div class="hex" id="hex">
+    <button data-i="0">ca fe ba be</button><button data-i="1">00 00</button><button data-i="2">00 34</button><button data-i="3">00 1b</button>
+  </div>
+  <div class="nota" id="hexinfo" aria-live="polite"><strong>Assinatura.</strong> Todo arquivo class começa com esses quatro bytes.</div>
+  <p>A <strong>tabela de constantes</strong> (constant pool) é um índice com os nomes e valores usados no programa. As instruções apontam para ela por número.</p>
+  <h2>2. Preparar um quadro para cada função</h2>
+  <p>Cada chamada de função ganha um <strong>quadro</strong> (frame) com duas áreas:</p>
+  <div class="grid">
+    <div class="card"><h3>Variáveis locais</h3>Gavetas numeradas que guardam os parâmetros e as variáveis da função.</div>
+    <div class="card"><h3>Pilha de operandos</h3>Uma pilha de pratos para as contas. Coloca-se por cima e retira-se por cima.</div>
+  </div>
+  <h2>3. Repetir até acabar</h2>
+  <p>O laço lê um byte (o <strong>opcode</strong>), procura na tabela a função correspondente e a executa. Quando uma função Java chama outra, um novo quadro entra no topo. Quando ela retorna, o quadro sai e o valor volta para quem chamou.</p>
+  <h2>4. Guardar objetos</h2>
+  <p>Objetos, listas e textos ficam em uma área separada chamada <strong>heap</strong>. As variáveis guardam apenas o número que indica onde cada um está. O zero significa <code>null</code>.</p>
+  <h2>5. Tratar erros</h2>
+  <p>Quando algo dá errado, como dividir por zero, a JVM cria um objeto de erro e procura um <code>catch</code> na função atual. Se não houver, sobe para quem chamou. Se ninguém tratar, o programa termina e mostra a mensagem.</p>
+</section>
+
+<section id="passo" role="tabpanel" hidden>
+  <style>
+  .sim{display:grid;gap:14px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);margin-top:12px}
+  @media (max-width:660px){.sim{grid-template-columns:minmax(0,1fr)}}
+  #lista{list-style:none;margin:0;padding:0;font:13px/1.9 var(--mono)}
+  #lista li{padding:0 8px;border-radius:4px;cursor:pointer;white-space:nowrap;overflow-x:auto}
+  #lista li.atual{background:var(--accent);color:var(--card);font-weight:600}
+  .celulas{display:flex;flex-wrap:wrap;gap:6px;min-height:46px;margin-bottom:10px}
+  .celulas b{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:600 15px var(--mono);text-align:center}
+  .celulas small{display:block;font:400 11px var(--sans);color:var(--soft)}
+  .ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .ctrl button,.demos button,.copiar{font:500 14px var(--sans);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer}
+  .ctrl button:disabled{opacity:.4;cursor:default}
+  #saida{min-height:2.6em;margin:0}
+  </style>
+  <h2>Veja o <code>Soma.class</code> sendo executado</h2>
+  <p>Use os botões ou as setas do teclado. As instruções são as do bytecode real desse programa.</p>
+  <div class="ctrl">
+    <button id="ant">Anterior</button><button id="prox">Próxima</button><button id="auto">▶ Tocar sozinho</button><button id="reiniciar">Recomeçar</button><span id="conta"></span>
+  </div>
+  <div class="progresso"><i id="barraprog"></i></div>
+  <div class="sim">
+    <div class="card"><h3>Instruções</h3><ul id="lista"></ul></div>
+    <div class="card">
+      <p id="explica" style="margin-top:0;min-height:4.8em" aria-live="polite"></p>
+      <h3>Pilha (topo à direita)</h3><div class="celulas" id="pilha"></div>
+      <h3>Variáveis locais</h3><div class="celulas" id="locais"></div>
+      <h3>Tela</h3><pre id="saida"></pre>
+    </div>
+  </div>
+</section>
+
+<section id="testes" role="tabpanel" hidden>
+  <style>
+  .demos{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .demos button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--card)}
+  .par{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .par>div{min-width:0}
+  .antes{color:var(--bad);font-weight:600}.depois{color:var(--good);font-weight:600}
+  </style>
+  <h2>Experimente os exemplos</h2>
+  <p>As saídas abaixo foram copiadas de execuções reais e são iguais às do Java oficial.</p>
+  <div class="demos" id="botoes"></div>
+  <p id="dtexto"></p>
+  <div class="par">
+    <div><h3>Código</h3><pre id="dcod"></pre></div>
+    <div><h3>Saída na nossa JVM</h3><pre id="dsai"></pre></div>
+  </div>
+
+  <h2>Antes e depois das correções</h2>
+  <p>Mesmo programa de teste do projeto (<code>TA4</code>), nas duas versões:</p>
+  <div class="scroll"><table>
+    <tr><th>O que o teste faz</th><th>Correto</th><th>Antes</th><th>Depois</th></tr>
+    <tr><td>Conta com número grande</td><td><code>230000</code></td><td class="antes">não aparecia</td><td class="depois">230000</td></tr>
+    <tr><td>Conta com número decimal</td><td><code>21</code></td><td class="antes">15 (hexadecimal)</td><td class="depois">21</td></tr>
+    <tr><td>Escolha com <code>switch</code></td><td><code>200</code></td><td class="antes">C8 (hexadecimal)</td><td class="depois">200</td></tr>
+    <tr><td>Valor guardado em objeto</td><td><code>25</code></td><td class="antes">0</td><td class="depois">25</td></tr>
+    <tr><td>Valor guardado em lista</td><td><code>40</code></td><td class="antes">0</td><td class="depois">40</td></tr>
+    <tr><td>Tamanho da lista</td><td><code>4</code></td><td class="antes">0</td><td class="depois">4</td></tr>
+  </table></div>
+
+  <h2>Testes automáticos: 24 de 24</h2>
+  <p>Cada programa roda no Java oficial e na nossa JVM. Passa quando o texto da saída normal e o código de encerramento são iguais. Os 24 passaram com bytecode de Java 8 e de Java 21. A versão Windows foi testada com o Wine, um simulador, e ainda não em um Windows de verdade.</p>
+  <div class="scroll"><table>
+    <tr><th>Testes</th><th>O que verificam</th></tr>
+    <tr><td><code>TA1</code> a <code>TA4</code></td><td>Os testes originais do projeto</td></tr>
+    <tr><td><code>T01</code>, <code>T02</code></td><td>Funções de objetos, herança, atributos e <code>static</code></td></tr>
+    <tr><td><code>T03</code></td><td>Listas e índices inválidos</td></tr>
+    <tr><td><code>T04</code>, <code>T05</code>, <code>T18</code>, <code>T19</code></td><td>Erros capturados e não capturados</td></tr>
+    <tr><td><code>T06</code>, <code>T07</code>, <code>T16</code></td><td>Textos</td></tr>
+    <tr><td><code>T08</code> a <code>T10</code></td><td>Impressão, contas no limite e <code>Math</code></td></tr>
+    <tr><td><code>T11</code> a <code>T13</code>, <code>T20</code></td><td>Muitos objetos e recursão sem fim</td></tr>
+    <tr><td><code>T14</code>, <code>T15</code>, <code>T17</code></td><td>Tipos, <code>enum</code> e casos combinados</td></tr>
+  </table></div>
+  <h3>Placar</h3>
+  <div class="ctrl"><button id="replay">Repetir animação</button><strong id="placar">24 / 24</strong></div>
+  <p>Animação do resultado obtido em 06/12/2026. A página não executa os testes.</p>
+  <div class="grade" id="grade"></div>
+  <h3>Para repetir no seu computador</h3>
+  <pre data-copy>cd TESTES
+python rodar_testes.py</pre>
+</section>
+
+<section id="limites" role="tabpanel" hidden>
+  <h2>O que ainda não funciona</h2>
+  <div class="scroll"><table>
+    <tr><th>Recurso</th><th>O que acontece</th></tr>
+    <tr><td>Lambdas (<code>-&gt;</code>) e <code>::</code></td><td>O programa para com aviso de não suportado.</td></tr>
+    <tr><td><code>ArrayList</code>, <code>HashMap</code>, <code>Scanner</code>, <code>Arrays</code></td><td>Não estão disponíveis.</td></tr>
+    <tr><td><code>String.format</code> e <code>split</code></td><td>Não estão disponíveis.</td></tr>
+    <tr><td>Threads</td><td>Não são suportadas.</td></tr>
+    <tr><td>Limpeza de memória</td><td>Não existe. Programas muito pesados terminam com <code>OutOfMemoryError</code>.</td></tr>
+    <tr><td>Recursão</td><td>Limitada a 10.000 chamadas.</td></tr>
+    <tr><td>Mensagem de erro</td><td>Mostra a primeira linha, sem indicar o número da linha do código.</td></tr>
+  </table></div>
+  <div class="nota">Antes de entregar o trabalho, confira no enunciado se algum desses recursos é exigido.</div>
+</section>
+</main>
+
+<style>
+:root{--hero:#0d1526;--heroink:#eef3ff;--heromuted:#a9b8d8;--amber:#ffb454;--cyan:#4fe3d5;--violet:#8f7bff;--display:"Sora",var(--sans)}
+body{background-image:radial-gradient(60rem 30rem at 100% 20%,color-mix(in srgb,var(--violet) 10%,transparent),transparent),radial-gradient(50rem 30rem at 0 80%,color-mix(in srgb,var(--cyan) 10%,transparent),transparent);background-attachment:fixed}
+h1,h2{font-family:var(--display)}
+h2::after{content:"";display:block;width:46px;height:4px;border-radius:4px;margin-top:8px;background:linear-gradient(90deg,var(--accent),var(--violet))}
+.hero{position:relative;background:var(--hero);color:var(--heroink);overflow:hidden;padding:44px 0 38px}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.28}
+.herogrid{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:center}
+@media (max-width:780px){.herogrid{grid-template-columns:minmax(0,1fr)}}
+header.hero p{color:var(--heromuted)}
+.hero h1{font-size:clamp(2.1rem,6vw,3.3rem);font-weight:800;line-height:1.05;margin-bottom:14px}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--amber),var(--cyan),var(--violet),var(--amber));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brilho 7s linear infinite}
+@keyframes brilho{to{background-position:300% 0}}
+.hero .bytes{color:var(--cyan)}
+.acoes{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.cta{font:600 14px var(--sans);padding:10px 18px;border-radius:99px;border:1px solid transparent;background:var(--amber);color:#1c1300;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.cta:hover{transform:translateY(-2px);box-shadow:0 8px 24px #0007}
+.cta.fantasma{background:transparent;color:var(--heroink);border-color:#ffffff44}
+.numeros{display:flex;flex-wrap:wrap;gap:26px}
+.numeros b{display:block;font:800 2rem var(--display);color:var(--cyan);font-variant-numeric:tabular-nums}
+.numeros span{font-size:13px;color:var(--heromuted)}
+.term{background:#050a14d9;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 20px 60px #0009;min-width:0}
+.barra{display:flex;gap:7px;align-items:center;padding:10px 14px;border-bottom:1px solid #ffffff1a}
+.barra i{width:11px;height:11px;border-radius:50%;background:#ff6b6b}.barra i:nth-child(2){background:var(--amber)}.barra i:nth-child(3){background:#52d98a}
+.barra span{margin-left:8px;font-size:12px;color:var(--heromuted)}
+.term pre{background:none;margin:0;min-height:130px;color:#d9ffe9;white-space:pre-wrap}
+.term pre.digitando::after{content:"▌";animation:pisca .8s steps(1) infinite}
+@keyframes pisca{50%{opacity:0}}
+nav{background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px)}
+nav .wrap{position:relative;padding-top:8px;padding-bottom:8px}
+nav button{position:relative;z-index:1;border:0;border-radius:99px;padding:9px 16px;transition:color .25s}
+nav button[aria-selected="true"]{color:#fff}
+#marca{position:absolute;top:8px;bottom:8px;left:0;width:0;border-radius:99px;background:linear-gradient(100deg,#0b6e75,#5b45d6);transition:transform .35s cubic-bezier(.3,1.3,.5,1),width .35s}
+main{padding-top:6px}
+section:not([hidden])>*{animation:sobe .5s both}
+section>*:nth-child(2){animation-delay:.05s}section>*:nth-child(3){animation-delay:.1s}section>*:nth-child(4){animation-delay:.15s}section>*:nth-child(5){animation-delay:.2s}section>*:nth-child(n+6){animation-delay:.25s}
+@keyframes sobe{from{opacity:0;transform:translateY(14px)}}
+.card{border-radius:16px;box-shadow:0 6px 22px #0000000f;transition:transform .25s,border-color .25s,box-shadow .25s}
+.grid .card:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 14px 34px #0000002b}
+pre{border:1px solid #ffffff1f;border-radius:12px}
+table{border-radius:10px}
+th{background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+tr{transition:background .2s}tr:hover td{background:color-mix(in srgb,var(--accent) 8%,var(--card))}
+.viva div{border-top-width:1px;border-radius:12px;cursor:default;transition:transform .3s,background .3s,box-shadow .3s}
+.viva div.aceso{transform:translateY(-5px) scale(1.04);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--card));box-shadow:0 10px 26px color-mix(in srgb,var(--accent) 35%,transparent)}
+.hex{display:flex;flex-wrap:wrap;gap:8px}
+.hex button{font:600 17px var(--mono);padding:12px 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;transition:.2s}
+.hex button[aria-pressed="true"]{border-color:var(--warm);color:var(--warm);transform:translateY(-3px)}
+.progresso{height:6px;background:var(--line);border-radius:9px;margin-top:12px;overflow:hidden}
+.progresso i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--violet));transition:width .3s}
+.ctrl button,.demos button,.copiar{border-radius:99px;transition:transform .15s,border-color .15s}
+.ctrl button:not(:disabled):hover,.demos button:hover,.copiar:hover{transform:translateY(-2px);border-color:var(--accent)}
+#lista li{transition:background .25s,padding .25s}
+#lista li.atual{background:linear-gradient(90deg,#0b6e75,#5b45d6);color:#fff;padding-left:18px}
+.celulas b{background:color-mix(in srgb,var(--accent) 10%,var(--card));border-color:var(--accent)}
+.celulas b.novo{animation:cai .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes cai{from{transform:translateY(-22px) scale(1.3);opacity:0}}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.grade span{font:600 13px var(--mono);text-align:center;padding:12px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--soft);transition:.25s}
+.grade span.ok{background:var(--good);border-color:var(--good);color:var(--card);animation:cai .4s}
+</style>
+<script>
+(function(){
+  var abas=[].slice.call(document.querySelectorAll('[role=tab]'));
+  var marca=document.createElement('span'); marca.id='marca'; marca.setAttribute('aria-hidden','true');
+  document.querySelector('[role=tablist]').prepend(marca);
+  function marcar(){
+    var b=document.querySelector('[role=tab][aria-selected="true"]'); if(!b) return;
+    marca.style.width=b.offsetWidth+'px'; marca.style.transform='translateX('+b.offsetLeft+'px)';
+  }
+  window.addEventListener('resize',marcar);
+  if(document.fonts) document.fonts.ready.then(marcar);
+  function mostrar(id){
+    if(!abas.some(function(b){return b.dataset.tab===id})) id='inicio';
+    abas.forEach(function(b){
+      var on=b.dataset.tab===id;
+      b.setAttribute('aria-selected',on);
+      document.getElementById(b.dataset.tab).hidden=!on;
+    });
+    marcar();
+  }
+  abas.forEach(function(b){b.onclick=function(){
+    mostrar(b.dataset.tab);
+    try{history.replaceState(null,'','#'+b.dataset.tab)}catch(e){}
+    var topo=document.querySelector('nav').offsetTop;
+    if(window.scrollY>topo) window.scrollTo(0,topo);
+  }});
+  window.addEventListener('hashchange',function(){mostrar(location.hash.slice(1))});
+  mostrar(location.hash.slice(1));
+
+  document.querySelectorAll('pre[data-copy]').forEach(function(pre){
+    var texto=pre.textContent, b=document.createElement('button');
+    b.className='copiar'; b.textContent='Copiar';
+    b.onclick=function(){
+      var falhou=function(){b.textContent='Selecione e copie à mão'};
+      try{navigator.clipboard.writeText(texto).then(function(){b.textContent='Copiado'},falhou)}catch(e){falhou()}
+    };
+    pre.after(b);
+  });
+
+  /* simulador: [instrução, explicação, pilha, locais a,b,resultado, tela] */
+  var P=[
+    ['início','O programa vai começar. A pilha está vazia.',[],[],''],
+    [' 0: bipush 15','Coloca o número 15 na pilha.',[15],[],''],
+    [' 2: istore_1','Tira o 15 da pilha e guarda na variável 1 (a).',[],[15],''],
+    [' 3: iconst_5','Coloca o número 5 na pilha.',[5],[15],''],
+    [' 4: istore_2','Guarda o 5 na variável 2 (b).',[],[15,5],''],
+    [' 5: iload_1','Copia a variável a para a pilha.',[15],[15,5],''],
+    [' 6: iload_2','Copia a variável b para a pilha.',[15,5],[15,5],''],
+    [' 7: iadd','Tira os dois números, soma e devolve o resultado.',[20],[15,5],''],
+    [' 8: istore_3','Guarda o 20 na variável 3 (resultado).',[],[15,5,20],''],
+    [' 9: getstatic System.out','Coloca na pilha a referência da tela.',['out'],[15,5,20],''],
+    ['12: iload_3','Coloca o resultado na pilha.',['out',20],[15,5,20],''],
+    ['13: invokevirtual println','Chama println: retira a tela e o número, e imprime.',[],[15,5,20],'20'],
+    ['16: return','A função main termina. Fim do programa.',[],[15,5,20],'20']
+  ];
+  var i=0, $=function(x){return document.getElementById(x)};
+  P.forEach(function(p,k){
+    var li=document.createElement('li'); li.textContent=p[0]; li.onclick=function(){i=k;desenhar()}; $('lista').appendChild(li);
+  });
+  function celulas(alvo,itens){
+    var antes=[].map.call(alvo.querySelectorAll('b'),function(x){return x.dataset.v});
+    alvo.textContent='';
+    if(!itens.length){alvo.textContent='vazia';return}
+    itens.forEach(function(it,k){
+      var c=document.createElement('b'); c.textContent=it[0]; c.dataset.v=it[0];
+      if(antes[k]!==String(it[0])) c.className='novo';
+      if(it[1]){var s=document.createElement('small'); s.textContent=it[1]; c.appendChild(s)}
+      alvo.appendChild(c);
+    });
+  }
+  function desenhar(){
+    var p=P[i];
+    [].forEach.call($('lista').children,function(li,k){li.className=k===i?'atual':''});
+    $('explica').textContent=p[1];
+    celulas($('pilha'),p[2].map(function(v){return [v]}));
+    celulas($('locais'),['args','a','b','resultado'].map(function(n,k){
+      var v=k===0?'ref':(p[3][k-1]===undefined?'–':p[3][k-1]);
+      return [v,k+': '+n];
+    }));
+    $('saida').textContent=p[4];
+    $('conta').textContent=i===0?'':'Instrução '+i+' de '+(P.length-1);
+    $('ant').disabled=i===0; $('prox').disabled=i===P.length-1;
+    $('barraprog').style.width=(i/(P.length-1)*100)+'%';
+  }
+  $('ant').onclick=function(){if(i>0){i--;desenhar()}};
+  $('prox').onclick=function(){if(i<P.length-1){i++;desenhar()}};
+  $('reiniciar').onclick=function(){i=0;desenhar()};
+  document.addEventListener('keydown',function(e){
+    if($('passo').hidden) return;
+    if(e.key==='ArrowRight') $('prox').click();
+    if(e.key==='ArrowLeft') $('ant').click();
+  });
+  desenhar();
+
+  var D=[
+    ['Objetos e herança','Um quadrado é um tipo de forma. A JVM precisa escolher a função certa para calcular a área.',
+`public class Formas {
+    static class Forma {
+        int lado;
+        Forma(int lado) { this.lado = lado; }
+        int area() { return 0; }
+    }
+    static class Quadrado extends Forma {
+        Quadrado(int lado) { super(lado); }
+        int area() { return lado * lado; }
+    }
+    public static void main(String[] args) {
+        Forma f = new Quadrado(5);
+        System.out.println("Area: " + f.area());
+    }
+}`,'Area: 25'],
+    ['Listas','Cria uma lista de notas, percorre e calcula a média.',
+`public class Lista {
+    public static void main(String[] args) {
+        int[] notas = {7, 9, 5};
+        int soma = 0;
+        for (int n : notas) soma += n;
+        System.out.println("Quantidade: " + notas.length);
+        System.out.println("Soma: " + soma);
+        System.out.println("Media: " + soma / 3.0);
+    }
+}`,'Quantidade: 3\nSoma: 21\nMedia: 7.0'],
+    ['Erros','O primeiro erro é capturado. O segundo não, então o programa para. O Java oficial mostra também o número da linha.',
+`public class Erros {
+    public static void main(String[] args) {
+        try {
+            int zero = 0;
+            System.out.println(10 / zero);
+        } catch (ArithmeticException e) {
+            System.out.println("Capturado: " + e.getMessage());
+        }
+        int[] v = new int[3];
+        v[5] = 1;
+        System.out.println("nunca chega aqui");
+    }
+}`,'Capturado: / by zero\nException in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 5 out of bounds for length 3'],
+    ['Soma','O exemplo mais simples, o mesmo da aba Passo a passo.',
+`public class Soma {
+    public static void main(String[] args) {
+        int a = 15;
+        int b = 5;
+        int resultado = a + b;
+        System.out.println(resultado);
+    }
+}`,'20']
+  ];
+  function demo(k){
+    [].forEach.call($('botoes').children,function(b,j){b.setAttribute('aria-pressed',j===k)});
+    $('dtexto').textContent=D[k][1]; $('dcod').textContent=D[k][2]; $('dsai').textContent=D[k][3];
+  }
+  D.forEach(function(d,k){
+    var b=document.createElement('button'); b.textContent=d[0]; b.onclick=function(){demo(k)}; $('botoes').appendChild(b);
+  });
+  demo(0);
+
+  var calmo=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll('[data-ir]').forEach(function(b){b.onclick=function(){
+    document.querySelector('[data-tab="'+b.dataset.ir+'"]').click();
+    document.querySelector('nav').scrollIntoView({behavior:calmo?'auto':'smooth'});
+  }});
+  $('tema').onclick=function(){
+    var r=document.documentElement;
+    var escuro=r.dataset.theme?r.dataset.theme==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme=escuro?'light':'dark';
+  };
+
+  /* tocar sozinho */
+  var relogio=null;
+  function parar(){clearInterval(relogio);relogio=null;$('auto').textContent='▶ Tocar sozinho'}
+  $('auto').onclick=function(){
+    if(relogio){parar();return}
+    if(i===P.length-1){i=0;desenhar()}
+    $('auto').textContent='❚❚ Pausar';
+    relogio=setInterval(function(){
+      if(i<P.length-1&&!$('passo').hidden){i++;desenhar()}
+      if(i===P.length-1||$('passo').hidden) parar();
+    },1300);
+  };
+
+  /* bytes do cabeçalho */
+  var H=[['Assinatura.','Todo arquivo class começa com esses quatro bytes.'],
+         ['Versão menor.','Vale zero neste arquivo.'],
+         ['Versão maior.','34 em hexadecimal é 52, que corresponde ao Java 8.'],
+         ['Tabela de constantes.','1b em hexadecimal é 27, o tamanho declarado da tabela.']];
+  var hb=[].slice.call($('hex').children);
+  hb.forEach(function(b,k){
+    b.setAttribute('aria-pressed',k===0);
+    b.onclick=function(){
+      hb.forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+      var info=$('hexinfo'), forte=document.createElement('strong');
+      forte.textContent=H[k][0]; info.textContent=''; info.append(forte,' '+H[k][1]);
+    };
+  });
+
+  /* placar */
+  var nomes=['TA1','TA2','TA3','TA4'];
+  for(var n=1;n<=20;n++) nomes.push('T'+(n<10?'0':'')+n);
+  nomes.forEach(function(nm){var c=document.createElement('span');c.textContent=nm;c.className='ok';$('grade').appendChild(c)});
+  var fila=[];
+  $('replay').onclick=function(){
+    fila.forEach(clearTimeout); fila=[];
+    var cs=[].slice.call($('grade').children);
+    cs.forEach(function(c){c.className=''}); $('placar').textContent='0 / 24';
+    cs.forEach(function(c,k){fila.push(setTimeout(function(){c.className='ok';$('placar').textContent=(k+1)+' / 24'},calmo?0:90*(k+1)))});
+  };
+
+  if(calmo) return;
+
+  /* destaque que percorre os fluxos */
+  var passoFluxo=0;
+  setInterval(function(){
+    document.querySelectorAll('.viva').forEach(function(f){
+      var d=f.querySelectorAll('div');
+      d.forEach(function(x,k){x.classList.toggle('aceso',k===passoFluxo%d.length)});
+    });
+    passoFluxo++;
+  },1100);
+
+  /* contadores */
+  document.querySelectorAll('[data-conta]').forEach(function(el){
+    var fim=+el.dataset.conta, t0=null;
+    requestAnimationFrame(function sobe(t){
+      t0=t0||t; var f=Math.min(1,(t-t0)/1200);
+      el.textContent=Math.round(fim*f); if(f<1) requestAnimationFrame(sobe);
+    });
+  });
+
+  /* terminal digitando */
+  var term=$('termo');
+  var linhas=[['PS JVM> ','javac Soma.java'],['PS JVM> ','.\\main.exe --limpo Soma.class'],['','20']];
+  (function ciclo(){
+    var pronto='', l=0, c=0;
+    term.classList.add('digitando');
+    (function tecla(){
+      if(l===linhas.length){term.classList.remove('digitando');setTimeout(ciclo,4000);return}
+      var pre=linhas[l][0], txt=linhas[l][1];
+      if(!pre) c=txt.length;
+      term.textContent=pronto+pre+txt.slice(0,c);
+      if(c<txt.length){c++;setTimeout(tecla,55)}
+      else{pronto+=pre+txt+'\n';l++;c=0;setTimeout(tecla,600)}
+    })();
+  })();
+
+  /* bytes caindo no cabeçalho */
+  var cv=$('chuva'), g=cv.getContext('2d'), gotas=[];
+  function medir(){cv.width=cv.offsetWidth;cv.height=cv.offsetHeight;gotas=[];for(var x=0;x<cv.width;x+=28)gotas.push(Math.random()*cv.height)}
+  medir(); window.addEventListener('resize',medir);
+  var letras=['CA','FE','BA','BE','10','3C','60','B2','B6','B1'];
+  setInterval(function(){
+    g.globalCompositeOperation='destination-out'; g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(0,0,cv.width,cv.height);
+    g.globalCompositeOperation='source-over'; g.fillStyle='#4fe3d5'; g.font='12px monospace';
+    gotas.forEach(function(y,k){
+      g.fillText(letras[Math.random()*letras.length|0],k*28,y);
+      gotas[k]=y>cv.height&&Math.random()>.95?0:y+16;
+    });
+  },110);
+})();
+</script>
+</body>
+</html>

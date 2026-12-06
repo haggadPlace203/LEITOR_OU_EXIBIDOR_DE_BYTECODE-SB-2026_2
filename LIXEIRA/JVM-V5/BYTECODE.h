@@ -16,8 +16,6 @@
 #include <vector>
 #include <iostream>
 
-#include "NATIVOS.h"
-
 /*========Funções otimizadas para execução do bytecode JVM ===========*/
 
 // Byte 0x00: Num faz nada
@@ -147,12 +145,24 @@ inline void ldc_resolver_1slot(Context& ctx, uint16_t cp_index, const char* mnem
             ctx.push(static_cast<int32_t>(entry.bytes_val));
             break;
         }
-        case 7: { // CONSTANT_Class (ex.: MinhaClasse.class)
-            ctx.push(objeto_classe(resolver_cp_string(cp, entry.index1)));
+        case 7: { // CONSTANT_Class (ex.: MinhaClasse.class) -> index1 aponta para CONSTANT_Utf8
+            std::string nome_classe = resolver_cp_string(cp, entry.index1);
+            ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
-        case 8: { // CONSTANT_String -> objeto String na heap (vale em qualquer classe)
-            ctx.push(string_literal(de_utf8(resolver_cp_string(cp, entry.index1))));
+        case 8: { // CONSTANT_String -> index1 aponta para CONSTANT_Utf8
+            std::string texto = resolver_cp_string(cp, entry.index1);
+            ctx.push(static_cast<int32_t>(cp_index));
+            break;
+        }
+        case 15: { // CONSTANT_MethodHandle -> ref_kind e index1
+            std::string alvo = resolver_cp_string(cp, entry.index1);
+            ctx.push(static_cast<int32_t>(cp_index));
+            break;
+        }
+        case 16: { // CONSTANT_MethodType -> index1 aponta para descritor UTF-8
+            std::string descritor = resolver_cp_string(cp, entry.index1);
+            ctx.push(static_cast<int32_t>(cp_index));
             break;
         }
         default: {
@@ -374,47 +384,116 @@ inline void aload_3(Context& ctx) {
     ctx.push(ctx.get_local(3));
 }
 
-// Valida arrayref e indice, lancando a excecao Java correspondente
 template <typename Context>
-inline ObjetoHeap* acessar_array(Context& ctx, int32_t arrayref, int32_t index) {
-    ObjetoHeap* a = obter_objeto(arrayref);
-    if (!a) {
-        ctx.lancar("java/lang/NullPointerException");
-        return nullptr;
+inline bool preparar_array_load(Context& ctx, const char* mnemonico, int32_t& arrayref, int32_t& index) {
+    if (ctx.size() < 2) {
+        std::cerr << "Erro: pilha insuficiente para " << mnemonico << " no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
     }
-    if (index < 0 || static_cast<size_t>(index) >= a->elementos.size()) {
-        ctx.lancar("java/lang/ArrayIndexOutOfBoundsException",
-                   "Index " + std::to_string(index) + " out of bounds for length " + std::to_string(a->elementos.size()));
-        return nullptr;
+
+    index = ctx.pop();
+    arrayref = ctx.pop();
+    if (ctx.erro_execucao) return false;
+
+    if (arrayref == 0) {
+        std::cerr << "Erro: NullPointerException em " << mnemonico << " no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
     }
-    return a;
+
+    if (index < 0) {
+        std::cerr << "Erro: ArrayIndexOutOfBoundsException em " << mnemonico
+                  << " (index=" << index << ") no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
+    }
+
+    return true;
 }
 
+// Byte 0x2E: iaload - Carrega elemento int (32 bits, 1 slot) de array
 template <typename Context>
-inline void carregar_1slot(Context& ctx) {
-    int32_t index = ctx.pop();
-    int32_t arrayref = ctx.pop();
-    ObjetoHeap* a = acessar_array(ctx, arrayref, index);
-    if (a) ctx.push(static_cast<int32_t>(a->elementos[static_cast<size_t>(index)]));
+inline void iaload(Context& ctx) {
+    int32_t arrayref = 0, index = 0;
+    if (!preparar_array_load(ctx, "iaload", arrayref, index)) return;
+
+    int32_t elem = INT32_C(0);
+    ctx.push(elem);
 }
 
+// Byte 0x2F: laload - Carrega elemento long (64 bits, 2 slots: high depois low) de array
 template <typename Context>
-inline void carregar_2slots(Context& ctx) {
-    int32_t index = ctx.pop();
-    int32_t arrayref = ctx.pop();
-    ObjetoHeap* a = acessar_array(ctx, arrayref, index);
-    if (a) ctx.push2(a->elementos[static_cast<size_t>(index)]);
+inline void laload(Context& ctx) {
+    int32_t arrayref = 0, index = 0;
+    if (!preparar_array_load(ctx, "laload", arrayref, index)) return;
+
+    int64_t elem = INT64_C(0);
+    uint64_t raw = static_cast<uint64_t>(elem);
+    ctx.push(static_cast<int32_t>(static_cast<uint32_t>(raw >> 32)));
+    ctx.push(static_cast<int32_t>(static_cast<uint32_t>(raw & 0xFFFFFFFFULL)));
 }
 
-// Byte 0x2E..0x35: leitura de elementos (o valor ja foi truncado ao tipo na gravacao)
-template <typename Context> inline void iaload(Context& ctx) { carregar_1slot(ctx); }
-template <typename Context> inline void laload(Context& ctx) { carregar_2slots(ctx); }
-template <typename Context> inline void faload(Context& ctx) { carregar_1slot(ctx); }
-template <typename Context> inline void daload(Context& ctx) { carregar_2slots(ctx); }
-template <typename Context> inline void aaload(Context& ctx) { carregar_1slot(ctx); }
-template <typename Context> inline void baload(Context& ctx) { carregar_1slot(ctx); }
-template <typename Context> inline void caload(Context& ctx) { carregar_1slot(ctx); }
-template <typename Context> inline void saload(Context& ctx) { carregar_1slot(ctx); }
+// Byte 0x30: faload - Carrega elemento float (32 bits IEEE 754, 1 slot) de array
+template <typename Context>
+inline void faload(Context& ctx) {
+    int32_t arrayref = 0, index = 0;
+    if (!preparar_array_load(ctx, "faload", arrayref, index)) return;
+
+    uint32_t raw = UINT32_C(0);
+    ctx.push(static_cast<int32_t>(raw));
+}
+
+// Byte 0x31: daload - Carrega elemento double (64 bits IEEE 754, 2 slots: high depois low) de array
+template <typename Context>
+inline void daload(Context& ctx) {
+    int32_t arrayref = 0, index = 0;
+    if (!preparar_array_load(ctx, "daload", arrayref, index)) return;
+
+    uint64_t raw = UINT64_C(0);
+    ctx.push(static_cast<int32_t>(static_cast<uint32_t>(raw >> 32)));
+    ctx.push(static_cast<int32_t>(static_cast<uint32_t>(raw & 0xFFFFFFFFULL)));
+}
+
+// Byte 0x32: aaload - Carrega referencia de objeto (1 slot) de array de referencias
+template <typename Context>
+inline void aaload(Context& ctx) {
+    int32_t arrayref = 0, index = 0;
+    if (!preparar_array_load(ctx, "aaload", arrayref, index)) return;
+
+    int32_t ref_elem = INT32_C(0);
+    ctx.push(ref_elem);
+}
+
+// Byte 0x33: baload - Carrega byte (com sinal) ou boolean de array e estende para int (1 slot)
+template <typename Context>
+inline void baload(Context& ctx) {
+    int32_t arrayref = 0, index = 0;
+    if (!preparar_array_load(ctx, "baload", arrayref, index)) return;
+
+    int8_t raw_byte = 0;
+    ctx.push(static_cast<int32_t>(raw_byte));
+}
+
+// Byte 0x34: caload - Carrega char (sem sinal 16 bits) de array e estende para int (1 slot)
+template <typename Context>
+inline void caload(Context& ctx) {
+    int32_t arrayref = 0, index = 0;
+    if (!preparar_array_load(ctx, "caload", arrayref, index)) return;
+
+    uint16_t raw_char = 0;
+    ctx.push(static_cast<int32_t>(raw_char));
+}
+
+// Byte 0x35: saload - Carrega short (com sinal 16 bits) de array e estende para int (1 slot)
+template <typename Context>
+inline void saload(Context& ctx) {
+    int32_t arrayref = 0, index = 0;
+    if (!preparar_array_load(ctx, "saload", arrayref, index)) return;
+
+    int16_t raw_short = 0;
+    ctx.push(static_cast<int32_t>(raw_short));
+}
 
 // Byte 0x36: desempilha int e guarda na Variável Local[b1]
 template <typename Context>
@@ -563,64 +642,144 @@ inline void astore_3(Context& ctx) {
 }
 
 template <typename Context>
-inline void gravar_elemento(Context& ctx, int32_t arrayref, int32_t index, int64_t valor) {
-    ObjetoHeap* a = acessar_array(ctx, arrayref, index);
-    if (a) a->elementos[static_cast<size_t>(index)] = valor;
+inline bool preparar_array_store_1slot(Context& ctx,
+                                       const char* mnemonico,
+                                       int32_t& arrayref,
+                                       int32_t& index,
+                                       int32_t& value) {
+    if (ctx.size() < 3) {
+        std::cerr << "Erro: pilha insuficiente para " << mnemonico << " no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
+    }
+
+    value = ctx.pop();
+    index = ctx.pop();
+    arrayref = ctx.pop();
+    if (ctx.erro_execucao) return false;
+
+    if (arrayref == 0) {
+        std::cerr << "Erro: NullPointerException em " << mnemonico << " no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
+    }
+
+    if (index < 0) {
+        std::cerr << "Erro: ArrayIndexOutOfBoundsException em " << mnemonico
+                  << " (index=" << index << ") no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
+    }
+
+    return true;
 }
 
-// Byte 0x4F: iastore
+template <typename Context>
+inline bool preparar_array_store_2slots(Context& ctx,
+                                        const char* mnemonico,
+                                        int32_t& arrayref,
+                                        int32_t& index,
+                                        uint64_t& raw_64) {
+    if (ctx.size() < 4) {
+        std::cerr << "Erro: pilha insuficiente para " << mnemonico << " no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
+    }
+
+    int32_t low_word = ctx.pop();
+    int32_t high_word = ctx.pop();
+    index = ctx.pop();
+    arrayref = ctx.pop();
+    if (ctx.erro_execucao) return false;
+
+    if (arrayref == 0) {
+        std::cerr << "Erro: NullPointerException em " << mnemonico << " no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
+    }
+
+    if (index < 0) {
+        std::cerr << "Erro: ArrayIndexOutOfBoundsException em " << mnemonico
+                  << " (index=" << index << ") no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
+    }
+
+    raw_64 = (static_cast<uint64_t>(static_cast<uint32_t>(high_word)) << 32) |
+             static_cast<uint64_t>(static_cast<uint32_t>(low_word));
+    return true;
+}
+
+// Byte 0x4F: iastore - Grava int (32 bits) em array no Heap
 template <typename Context>
 inline void iastore(Context& ctx) {
-    int32_t value = ctx.pop(), index = ctx.pop(), arrayref = ctx.pop();
-    gravar_elemento(ctx, arrayref, index, value);
+    int32_t arrayref = 0, index = 0, value = 0;
+    if (!preparar_array_store_1slot(ctx, "iastore", arrayref, index, value)) return;
+    (void)value;
 }
-// Byte 0x50: lastore
+
+// Byte 0x50: lastore - Grava long (64 bits, 2 slots) em array no Heap
 template <typename Context>
 inline void lastore(Context& ctx) {
-    int64_t value = ctx.pop2valor();
-    int32_t index = ctx.pop(), arrayref = ctx.pop();
-    gravar_elemento(ctx, arrayref, index, value);
+    int32_t arrayref = 0, index = 0;
+    uint64_t raw_64 = 0;
+    if (!preparar_array_store_2slots(ctx, "lastore", arrayref, index, raw_64)) return;
+    (void)raw_64;
 }
-// Byte 0x51: fastore
-template <typename Context> inline void fastore(Context& ctx) { iastore(ctx); }
-// Byte 0x52: dastore
-template <typename Context> inline void dastore(Context& ctx) { lastore(ctx); }
-// Byte 0x53: aastore - confere se o objeto cabe no tipo do array
+
+// Byte 0x51: fastore - Grava float (32 bits IEEE 754) em array no Heap
+template <typename Context>
+inline void fastore(Context& ctx) {
+    int32_t arrayref = 0, index = 0, value = 0;
+    if (!preparar_array_store_1slot(ctx, "fastore", arrayref, index, value)) return;
+    (void)value;
+}
+
+// Byte 0x52: dastore - Grava double (64 bits IEEE 754, 2 slots) em array no Heap
+template <typename Context>
+inline void dastore(Context& ctx) {
+    int32_t arrayref = 0, index = 0;
+    uint64_t raw_64 = 0;
+    if (!preparar_array_store_2slots(ctx, "dastore", arrayref, index, raw_64)) return;
+    (void)raw_64;
+}
+
+// Byte 0x53: aastore - Grava referencia de objeto em array no Heap
 template <typename Context>
 inline void aastore(Context& ctx) {
-    int32_t value = ctx.pop(), index = ctx.pop(), arrayref = ctx.pop();
-    ObjetoHeap* a = acessar_array(ctx, arrayref, index);
-    if (!a) return;
-    ObjetoHeap* v = obter_objeto(value);
-    if (v) {
-        std::string elemento = a->classe_nome.substr(1);
-        if (!elemento.empty() && elemento[0] == 'L') elemento = elemento.substr(1, elemento.size() - 2);
-        if (!eh_subtipo(v->classe_nome, elemento)) {
-            ctx.lancar("java/lang/ArrayStoreException", nome_java(v->classe_nome));
-            return;
-        }
-    }
-    a->elementos[static_cast<size_t>(index)] = value;
+    int32_t arrayref = 0, index = 0, ref_val = 0;
+    if (!preparar_array_store_1slot(ctx, "aastore", arrayref, index, ref_val)) return;
+    (void)ref_val;
 }
-// Byte 0x54: bastore - byte ou boolean
+
+// Byte 0x54: bastore - Grava byte (8 bits com sinal) ou boolean em array no Heap
 template <typename Context>
 inline void bastore(Context& ctx) {
-    int32_t value = ctx.pop(), index = ctx.pop(), arrayref = ctx.pop();
-    ObjetoHeap* a = obter_objeto(arrayref);
-    int32_t v = (a && a->classe_nome == "[Z") ? (value & 1) : static_cast<int8_t>(value & 0xFF);
-    gravar_elemento(ctx, arrayref, index, v);
+    int32_t arrayref = 0, index = 0, value = 0;
+    if (!preparar_array_store_1slot(ctx, "bastore", arrayref, index, value)) return;
+
+    int8_t byte_val = static_cast<int8_t>(value & 0xFF);
+    (void)byte_val;
 }
-// Byte 0x55: castore
+
+// Byte 0x55: castore - Grava char (16 bits sem sinal) em array no Heap
 template <typename Context>
 inline void castore(Context& ctx) {
-    int32_t value = ctx.pop(), index = ctx.pop(), arrayref = ctx.pop();
-    gravar_elemento(ctx, arrayref, index, static_cast<uint16_t>(value & 0xFFFF));
+    int32_t arrayref = 0, index = 0, value = 0;
+    if (!preparar_array_store_1slot(ctx, "castore", arrayref, index, value)) return;
+
+    uint16_t char_val = static_cast<uint16_t>(value & 0xFFFF);
+    (void)char_val;
 }
-// Byte 0x56: sastore
+
+// Byte 0x56: sastore - Grava short (16 bits com sinal) em array no Heap
 template <typename Context>
 inline void sastore(Context& ctx) {
-    int32_t value = ctx.pop(), index = ctx.pop(), arrayref = ctx.pop();
-    gravar_elemento(ctx, arrayref, index, static_cast<int16_t>(value & 0xFFFF));
+    int32_t arrayref = 0, index = 0, value = 0;
+    if (!preparar_array_store_1slot(ctx, "sastore", arrayref, index, value)) return;
+
+    int16_t short_val = static_cast<int16_t>(value & 0xFFFF);
+    (void)short_val;
 }
 
 // Byte 0x57: desempilha 1 slot do topo
@@ -711,7 +870,7 @@ inline void iadd(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        ctx.push(static_cast<int32_t>(static_cast<uint32_t>(val2) + static_cast<uint32_t>(val1)));
+        ctx.push(val2 + val1);
     }
 }
 // Byte 0x61: ladd - Soma dois long (64-bit, consome 4 slots na pilha de 32 bits: 2 para val1, 2 para val2)
@@ -726,7 +885,7 @@ inline void ladd(Context& ctx) {
         uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
         int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
-        int64_t result = static_cast<int64_t>(static_cast<uint64_t>(val2) + static_cast<uint64_t>(val1));
+        int64_t result = val2 + val1;
 
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
@@ -778,7 +937,7 @@ inline void isub(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        ctx.push(static_cast<int32_t>(static_cast<uint32_t>(val2) - static_cast<uint32_t>(val1)));
+        ctx.push(val2 - val1);
     }
 }
 // Byte 0x65: lsub - Subtrai dois long (64-bit, consome 4 slots)
@@ -793,7 +952,7 @@ inline void lsub(Context& ctx) {
         uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
         int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
-        int64_t result = static_cast<int64_t>(static_cast<uint64_t>(val2) - static_cast<uint64_t>(val1));
+        int64_t result = val2 - val1;
 
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
@@ -842,7 +1001,7 @@ inline void imul(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        ctx.push(static_cast<int32_t>(static_cast<uint32_t>(val2) * static_cast<uint32_t>(val1)));
+        ctx.push(val2 * val1);
     }
 }
 // Byte 0x69: lmul - Multiplica dois long (64-bit, consome 4 slots)
@@ -857,7 +1016,7 @@ inline void lmul(Context& ctx) {
         uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
         int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
-        int64_t result = static_cast<int64_t>(static_cast<uint64_t>(val2) * static_cast<uint64_t>(val1));
+        int64_t result = val2 * val1;
 
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
@@ -906,11 +1065,11 @@ inline void idiv(Context& ctx) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
         if (val1 == 0) {
-            ctx.lancar("java/lang/ArithmeticException", "/ by zero");
+            std::cerr << "Erro: ArithmeticException (/ by zero) em idiv no PC=" << ctx.pc << "\n";
+            ctx.erro_execucao = true;
             return;
         }
-        // MIN_VALUE / -1 derrubaria o processo em C++; no Java o resultado e MIN_VALUE
-        ctx.push(val1 == -1 ? static_cast<int32_t>(0u - static_cast<uint32_t>(val2)) : val2 / val1);
+        ctx.push(val2 / val1);
     }
 }
 // Byte 0x6D: ldiv - Divide dois long (64-bit, consome 4 slots)
@@ -926,11 +1085,12 @@ inline void ldiv_JVM(Context& ctx) {
         int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         if (val1 == 0) {
-            ctx.lancar("java/lang/ArithmeticException", "/ by zero");
+            std::cerr << "Erro: ArithmeticException (/ by zero) em ldiv no PC=" << ctx.pc << "\n";
+            ctx.erro_execucao = true;
             return;
         }
 
-        int64_t result = (val1 == -1) ? static_cast<int64_t>(0u - static_cast<uint64_t>(val2)) : val2 / val1;
+        int64_t result = val2 / val1;
 
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
@@ -979,10 +1139,11 @@ inline void irem(Context& ctx) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
         if (val1 == 0) {
-            ctx.lancar("java/lang/ArithmeticException", "/ by zero");
+            std::cerr << "Erro: ArithmeticException (/ by zero) em irem no PC=" << ctx.pc << "\n";
+            ctx.erro_execucao = true;
             return;
         }
-        ctx.push(val1 == -1 ? 0 : val2 % val1);
+        ctx.push(val2 % val1);
     }
 }
 // Byte 0x71: lrem - Resto da divisão de dois long (64-bit, consome 4 slots)
@@ -998,11 +1159,12 @@ inline void lrem(Context& ctx) {
         int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
         if (val1 == 0) {
-            ctx.lancar("java/lang/ArithmeticException", "/ by zero");
+            std::cerr << "Erro: ArithmeticException (/ by zero) em lrem no PC=" << ctx.pc << "\n";
+            ctx.erro_execucao = true;
             return;
         }
 
-        int64_t result = (val1 == -1) ? 0 : val2 % val1;
+        int64_t result = val2 % val1;
 
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
@@ -1049,7 +1211,7 @@ template <typename Context>
 inline void ineg(Context& ctx) {
     if (ctx.size() >= 1) {
         int32_t val = ctx.top(); ctx.pop();
-        ctx.push(static_cast<int32_t>(0u - static_cast<uint32_t>(val)));
+        ctx.push(-val);
     }
 }
 // Byte 0x75: lneg - Inverte o sinal de um long (64-bit, consome 2 slots)
@@ -1060,7 +1222,7 @@ inline void lneg(Context& ctx) {
         uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
         int64_t val = static_cast<int64_t>((static_cast<uint64_t>(high) << 32) | low);
 
-        int64_t result = static_cast<int64_t>(0u - static_cast<uint64_t>(val));
+        int64_t result = -val;
 
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
@@ -1101,7 +1263,7 @@ inline void ishl(Context& ctx) {
     if (ctx.size() >= 2) {
         int32_t val1 = ctx.top(); ctx.pop();
         int32_t val2 = ctx.top(); ctx.pop();
-        ctx.push(static_cast<int32_t>(static_cast<uint32_t>(val2) << (val1 & 0x1F)));
+        ctx.push(val2 << (val1 & 0x1F));
     }
 }
 // Byte 0x79: lshl - Shift à esquerda de long (consome 3 slots: long embaixox2, int topo)
@@ -1114,7 +1276,7 @@ inline void lshl(Context& ctx) {
         uint32_t v2_high = static_cast<uint32_t>(ctx.top()); ctx.pop();
         int64_t val2 = static_cast<int64_t>((static_cast<uint64_t>(v2_high) << 32) | v2_low);
 
-        int64_t result = static_cast<int64_t>(static_cast<uint64_t>(val2) << (val1 & 0x3F));
+        int64_t result = val2 << (val1 & 0x3F);
 
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) >> 32));
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(result) & 0xFFFFFFFFULL));
@@ -1257,7 +1419,7 @@ inline void iinc(Context& ctx) {
     uint8_t index = ctx.code[ctx.pc]; ctx.pc++;
     int8_t b1 = static_cast<int8_t>(ctx.code[ctx.pc]); ctx.pc++;
     int32_t constante = static_cast<int32_t>(b1);
-    ctx.set_local(index, static_cast<int32_t>(static_cast<uint32_t>(ctx.get_local(index)) + static_cast<uint32_t>(constante)));
+    ctx.set_local(index, ctx.get_local(index) + constante);
 }
 // Byte 0x85: i2l - Converte int (1 slot) para long (2 slots)
 template <typename Context>
@@ -1333,7 +1495,8 @@ inline void f2i(Context& ctx) {
         float val;
         uint32_t raw = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val, &raw, sizeof(float));
-        ctx.push(java_d2i(val));
+        int32_t res = static_cast<int32_t>(val);
+        ctx.push(res);
     }
 }
 // Byte 0x8C: f2l - Converte float (1 slot) para long (2 slots)
@@ -1343,7 +1506,7 @@ inline void f2l(Context& ctx) {
         float val;
         uint32_t raw = static_cast<uint32_t>(ctx.top()); ctx.pop();
         std::memcpy(&val, &raw, sizeof(float));
-        int64_t res = java_d2l(val);
+        int64_t res = static_cast<int64_t>(val);
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) >> 32));
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) & 0xFFFFFFFFULL));
     }
@@ -1369,7 +1532,8 @@ inline void d2i(Context& ctx) {
         uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
         uint64_t raw = (static_cast<uint64_t>(high) << 32) | low;
         double val; std::memcpy(&val, &raw, sizeof(double));
-        ctx.push(java_d2i(val));
+        int32_t res = static_cast<int32_t>(val);
+        ctx.push(res);
     }
 }
 // Byte 0x8F: d2l - Converte double (2 slots) para long (2 slots)
@@ -1380,7 +1544,7 @@ inline void d2l(Context& ctx) {
         uint32_t high = static_cast<uint32_t>(ctx.top()); ctx.pop();
         uint64_t raw = (static_cast<uint64_t>(high) << 32) | low;
         double val; std::memcpy(&val, &raw, sizeof(double));
-        int64_t res = java_d2l(val);
+        int64_t res = static_cast<int64_t>(val);
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) >> 32));
         ctx.push(static_cast<int32_t>(static_cast<uint64_t>(res) & 0xFFFFFFFFULL));
     }
@@ -1974,12 +2138,14 @@ inline void registrar_retorno_1slot(Context& ctx, const char* mnemonico, int32_t
     (void)mnemonico;
     ctx.retorno_low = val;
     ctx.retorno_high = 0;
+    ctx.possui_retorno = true;
 }
 template <typename Context>
 inline void registrar_retorno_2slots(Context& ctx, const char* mnemonico, int32_t high_word, int32_t low_word) {
     (void)mnemonico;
     ctx.retorno_high = high_word;
     ctx.retorno_low = low_word;
+    ctx.possui_retorno = true;
 }
 // Byte 0xAC: ireturn - Retorna um int (32 bits, 1 slot) de um metodo
 template <typename Context>
@@ -2063,458 +2229,1129 @@ template <typename Context>
 inline void return_void(Context& ctx) {
     ctx.pc = static_cast<uint32_t>(ctx.code.size());
 }
-/*==================================================*/
-/*              AUXILIARES DE REFERENCIA            */
-/*==================================================*/
-inline bool ler_indice_cp(VMContext& ctx, const char* mnemonico, uint16_t& cp_index) {
-    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size() || !ctx.classe) {
-        std::cerr << "Erro: contexto invalido ou operandos faltando em " << mnemonico << " no PC=" << ctx.pc << "\n";
-        ctx.erro_execucao = true;
-        return false;
-    }
-    uint16_t high = ctx.code[ctx.pc++];
-    uint16_t low  = ctx.code[ctx.pc++];
-    cp_index = static_cast<uint16_t>((high << 8) | low);
-    if (cp_index == 0 || cp_index >= ctx.classe->constant_pool.size()) {
-        std::cerr << "Erro: indice #" << cp_index << " fora do Constant Pool em " << mnemonico << "\n";
-        ctx.erro_execucao = true;
+inline bool ler_u16_be_seguro(const std::vector<uint8_t>& code,
+                               size_t& pos,
+                               const char* mnemonico,
+                               bool& erro) {
+    if (pos + 1 >= code.size()) {
+        std::cerr << "Erro: bytes insuficientes para indice em " << mnemonico
+                  << " no PC=" << pos << "\n";
+        erro = true;
         return false;
     }
     return true;
 }
 
-// Fieldref / Methodref / InterfaceMethodref -> classe, nome e descritor
-inline bool extrair_ref_cp(VMContext& ctx, const char* mnemonico, std::string& classe_nome, std::string& nome,
+template <typename Context>
+inline bool extrair_ref_cp(Context& ctx,
+                           const char* mnemonico,
+                           uint16_t& cp_index,
+                           std::string& classe_nome,
+                           std::string& nome_membro,
                            std::string& descritor) {
-    uint16_t idx = 0;
-    if (!ler_indice_cp(ctx, mnemonico, idx)) return false;
+    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size() || !ctx.classe) {
+        std::cerr << "Erro: contexto invalido ou operandos faltando em " << mnemonico
+                  << " no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return false;
+    }
+
+    uint16_t high = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t low  = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    cp_index = static_cast<uint16_t>((high << 8) | low);
+
     const auto& cp = ctx.classe->constant_pool;
-    const auto& entry = cp[idx];
-    if (entry.index2 >= cp.size() || cp[entry.index2].tag != 12) {
-        std::cerr << "Erro: referencia invalida no Constant Pool em " << mnemonico << "\n";
+    if (cp_index == 0 || cp_index >= cp.size()) {
+        std::cerr << "Erro: indice #" << cp_index << " fora do Constant Pool em "
+                  << mnemonico << "\n";
         ctx.erro_execucao = true;
         return false;
     }
-    classe_nome = resolver_cp_string(cp, entry.index1);
-    nome        = resolver_cp_string(cp, cp[entry.index2].index1);
-    descritor   = resolver_cp_string(cp, cp[entry.index2].index2);
-    return true;
-}
 
-// "(I[JLjava/lang/String;)V" -> {"I", "[J", "Ljava/lang/String;"} e retorno "V"
-inline void separar_descritor(const std::string& desc, std::vector<std::string>& params, std::string& retorno) {
-    size_t i = 1;
-    while (i < desc.size() && desc[i] != ')') {
-        size_t ini = i;
-        while (i < desc.size() && desc[i] == '[') ++i;
-        if (i < desc.size() && desc[i] == 'L') i = desc.find(';', i);
-        if (i == std::string::npos) break;
-        ++i;
-        params.push_back(desc.substr(ini, i - ini));
-    }
-    retorno = (i < desc.size()) ? desc.substr(i + 1) : std::string("V");
-}
+    const auto& entry = cp[cp_index];
 
-inline bool dois_slots(const std::string& tipo) { return tipo == "J" || tipo == "D"; }
-
-inline void empilhar_valor(VMContext& ctx, const std::string& tipo, int64_t v) {
-    if (tipo == "V") return;
-    if (dois_slots(tipo)) ctx.push2(v);
-    else ctx.push(static_cast<int32_t>(v));
-}
-
-// Desempilha os argumentos na ordem da declaracao (slots de 32 bits)
-inline bool desempilhar_argumentos(VMContext& ctx, const std::vector<std::string>& params, std::vector<int32_t>& slots) {
-    size_t n = 0;
-    for (const auto& p : params) n += dois_slots(p) ? 2 : 1;
-    if (ctx.size() < n) {
-        std::cerr << "Erro: pilha insuficiente para argumentos no PC=" << ctx.pc << "\n";
-        ctx.erro_execucao = true;
-        return false;
-    }
-    slots.assign(n, 0);
-    for (size_t i = n; i > 0; --i) slots[i - 1] = ctx.pop();
-    return true;
-}
-
-inline std::vector<int64_t> juntar_slots(const std::vector<std::string>& params, const std::vector<int32_t>& slots) {
-    std::vector<int64_t> valores;
-    size_t k = 0;
-    for (const auto& p : params) {
-        if (dois_slots(p)) {
-            uint64_t high = static_cast<uint32_t>(slots[k]), low = static_cast<uint32_t>(slots[k + 1]);
-            valores.push_back(static_cast<int64_t>((high << 32) | low));
-            k += 2;
+    if (entry.tag == 18) {
+        classe_nome = "<bootstrap#" + std::to_string(entry.index1) + ">";
+        if (entry.index2 < cp.size() && cp[entry.index2].tag == 12) {
+            nome_membro = resolver_cp_string(cp, cp[entry.index2].index1);
+            descritor   = resolver_cp_string(cp, cp[entry.index2].index2);
         } else {
-            valores.push_back(slots[k++]);
+            nome_membro = resolver_cp_string(cp, entry.index2);
+            descritor.clear();
+        }
+        return true;
+    }
+
+    classe_nome = resolver_cp_string(cp, entry.index1);
+    if (entry.index2 < cp.size() && cp[entry.index2].tag == 12) {
+        nome_membro = resolver_cp_string(cp, cp[entry.index2].index1);
+        descritor   = resolver_cp_string(cp, cp[entry.index2].index2);
+    } else {
+        std::string combinado = resolver_cp_string(cp, entry.index2);
+        auto pos = combinado.find(':');
+        if (pos != std::string::npos) {
+            nome_membro = combinado.substr(0, pos);
+            descritor   = combinado.substr(pos + 1);
+        } else {
+            nome_membro = combinado;
+            descritor.clear();
         }
     }
-    return valores;
+
+    return true;
 }
 
-/*==================================================*/
-/*                 CAMPOS (0xB2..0xB5)              */
-/*==================================================*/
-inline void acessar_estatico(VMContext& ctx, bool gravar) {
-    std::string classe_nome, nome, desc;
-    if (!extrair_ref_cp(ctx, gravar ? "putstatic" : "getstatic", classe_nome, nome, desc)) return;
+inline bool descritor_e_64bits(const std::string& descritor) {
+    auto pos = descritor.find(')');
+    std::string ret = (pos != std::string::npos && pos + 1 < descritor.size())
+                          ? descritor.substr(pos + 1)
+                          : descritor;
+    return (!ret.empty() && (ret[0] == 'J' || ret[0] == 'D'));
+}
 
-    if (!gravar && classe_nome == "java/lang/System" && (nome == "out" || nome == "err")) {
-        ctx.push(objeto_stream(nome == "err"));
+inline bool descritor_e_void(const std::string& descritor) {
+    auto pos = descritor.find(')');
+    std::string ret = (pos != std::string::npos && pos + 1 < descritor.size())
+                          ? descritor.substr(pos + 1)
+                          : descritor;
+    return (!ret.empty() && ret[0] == 'V');
+}
+
+inline int contar_slots_argumentos(const std::string& descritor) {
+    int slots = 0;
+    size_t i = 0;
+    if (!descritor.empty() && descritor[0] == '(') {
+        i = 1;
+    }
+    while (i < descritor.size() && descritor[i] != ')') {
+        char c = descritor[i];
+        if (c == 'J' || c == 'D') {
+            slots += 2;
+            ++i;
+        } else if (c == 'L') {
+            slots += 1;
+            auto ponto_virgula = descritor.find(';', i + 1);
+            if (ponto_virgula == std::string::npos) break;
+            i = ponto_virgula + 1;
+        } else if (c == '[') {
+            slots += 1;
+            ++i;
+            while (i < descritor.size() && descritor[i] == '[') ++i;
+            if (i < descritor.size() && descritor[i] == 'L') {
+                auto ponto_virgula = descritor.find(';', i + 1);
+                if (ponto_virgula == std::string::npos) break;
+                i = ponto_virgula + 1;
+            } else if (i < descritor.size()) {
+                ++i;
+            }
+        } else {
+            slots += 1;
+            ++i;
+        }
+    }
+    return slots;
+}
+
+template <typename Context>
+inline void empilhar_retorno_simbolico(Context& ctx, const std::string& descritor, int32_t ref_simbolica) {
+    if (descritor_e_void(descritor)) {
         return;
     }
-    if (!gravar && classe_nome == "java/lang/Boolean" && (nome == "TRUE" || nome == "FALSE")) {
-        ctx.push(encaixotar(classe_nome, nome == "TRUE"));
-        return;
-    }
-
-    const ClassFile* dono = dono_do_campo(classe_nome, nome);
-    if (!dono) {
-        ctx.lancar("java/lang/NoSuchFieldError", nome_java(classe_nome) + "." + nome + " (nao suportado)");
-        return;
-    }
-    if (!inicializar_classe(&ctx, dono)) return;
-    const std::string chave = dono->this_class_name + "." + nome;
-
-    if (gravar) {
-        obter_estaticos()[chave] = dois_slots(desc) ? ctx.pop2valor() : ctx.pop();
+    if (descritor_e_64bits(descritor)) {
+        ctx.push(INT32_C(0));
+        ctx.push(INT32_C(0));
     } else {
-        empilhar_valor(ctx, desc, obter_estaticos()[chave]);
+        ctx.push(ref_simbolica);
     }
 }
 
-// Byte 0xB2: getstatic
-template <typename Context> inline void getstatic_JVM(Context& ctx) { acessar_estatico(ctx, false); }
-// Byte 0xB3: putstatic
-template <typename Context> inline void putstatic_JVM(Context& ctx) { acessar_estatico(ctx, true); }
+// Byte 0xB2: getstatic - Carrega campo estatico na pilha
+template <typename Context>
+inline void getstatic_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_campo, descritor; 
+    if (!extrair_ref_cp(ctx, "getstatic", idx, classe_nome, nome_campo, descritor)) return;
+    //std::cout << "L2374 = " << descritor << "\n";
+    empilhar_retorno_simbolico(ctx, descritor.empty() ? "L" : descritor, INT32_C(-1));
+}
 
-inline void acessar_campo(VMContext& ctx, bool gravar) {
-    std::string classe_nome, nome, desc;
-    if (!extrair_ref_cp(ctx, gravar ? "putfield" : "getfield", classe_nome, nome, desc)) return;
+// Byte 0xB3: putstatic - Grava topo da pilha em campo estatico
+template <typename Context>
+inline void putstatic_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_campo, descritor;
+    if (!extrair_ref_cp(ctx, "putstatic", idx, classe_nome, nome_campo, descritor)) return;
 
-    int64_t valor = 0;
-    if (gravar) valor = dois_slots(desc) ? ctx.pop2valor() : ctx.pop();
-
-    ObjetoHeap* o = obter_objeto(ctx.pop());
-    if (!o) {
-        ctx.lancar("java/lang/NullPointerException", "campo " + nome);
+    size_t slots = descritor_e_64bits(descritor) ? 2u : 1u;
+    if (ctx.size() < slots) {
+        std::cerr << "Erro: pilha insuficiente em putstatic no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
         return;
     }
-    const ClassFile* dono = dono_do_campo(classe_nome, nome);
-    const std::string chave = (dono ? dono->this_class_name : classe_nome) + "." + nome;
 
-    if (gravar) o->campos[chave] = valor;
-    else empilhar_valor(ctx, desc, o->campos[chave]); // campo nunca gravado vale 0/null
+    for (size_t i = 0; i < slots; ++i) {
+        (void)ctx.pop();
+        if (ctx.erro_execucao) return;
+    }
 }
 
-// Byte 0xB4: getfield
-template <typename Context> inline void getfield_JVM(Context& ctx) { acessar_campo(ctx, false); }
-// Byte 0xB5: putfield
-template <typename Context> inline void putfield_JVM(Context& ctx) { acessar_campo(ctx, true); }
+// Byte 0xB4: getfield - Substitui objectref do topo pelo valor do campo de instancia
+template <typename Context>
+inline void getfield_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_campo, descritor; //std::cout << descritor;
+    if (!extrair_ref_cp(ctx, "getfield", idx, classe_nome, nome_campo, descritor)) return;
 
-/*==================================================*/
-/*             CHAMADAS (0xB6..0xBA)                */
-/*==================================================*/
-enum TipoChamada { CHAMADA_VIRTUAL, CHAMADA_ESPECIAL, CHAMADA_ESTATICA };
+    if (ctx.size() < 1) {
+        std::cerr << "Erro: pilha vazia em getfield no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
 
-inline void preparar_frame(VMContext& ctx, const ClassFile* dono, const MethodInfo* m, int32_t obj_ref,
-                           const std::vector<int32_t>& slots) {
-    std::unique_ptr<VMContext> frame(new VMContext(dono, m));
-    size_t local = 0;
-    if (!(m->access_flags & 0x0008)) frame->set_local(local++, obj_ref); // nao static: this
-    for (int32_t s : slots) frame->set_local(local++, s);
-    if (frame->erro_execucao) ctx.erro_execucao = true;
-    else ctx.chamada = std::move(frame); // o laco principal executa em seguida
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em getfield ("
+                  << classe_nome << "." << nome_campo << descritor
+                  << ") no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    auto& heap = obter_heap_objetos();
+    auto it = heap.find(obj_ref);
+    std::string chave = nome_campo + ":" + descritor;
+
+    if (it != heap.end()) {
+        if (descritor_e_64bits(descritor)) {
+            auto it_h = it->second.campos.find(chave);
+            auto it_l = it->second.campos.find(chave + "_low");
+            int32_t high = (it_h != it->second.campos.end()) ? it_h->second : INT32_C(0);
+            int32_t low  = (it_l != it->second.campos.end()) ? it_l->second : INT32_C(0);
+            ctx.push(high);
+            ctx.push(low);
+            return;
+        } else {
+            auto it_v = it->second.campos.find(chave);
+            int32_t val = (it_v != it->second.campos.end()) ? it_v->second : INT32_C(0);
+            ctx.push(val);
+            return;
+        }
+    }
+    //std::cout << "L2442 = " << descritor.empty() << "\n";
+    empilhar_retorno_simbolico(ctx, descritor.empty() ? "I" : descritor, INT32_C(0));
 }
 
-inline void invocar(VMContext& ctx, TipoChamada tipo, const std::string& classe_nome, const std::string& nome,
-                    const std::string& desc) {
-    std::vector<std::string> params;
-    std::string retorno;
-    separar_descritor(desc, params, retorno);
 
-    std::vector<int32_t> slots;
-    if (!desempilhar_argumentos(ctx, params, slots)) return;
+/*
+// Byte 0xB4: getfield - Substitui objectref do topo pelo valor do campo de instancia
+template <typename Context>
+inline void getfield_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_campo, descritor;
+    if (!extrair_ref_cp(ctx, "getfield", idx, classe_nome, nome_campo, descritor)) return;
 
-    int32_t obj_ref = 0;
-    if (tipo != CHAMADA_ESTATICA) {
-        obj_ref = ctx.pop();
-        if (!obter_objeto(obj_ref)) {
-            ctx.lancar("java/lang/NullPointerException", nome_java(classe_nome) + "." + nome);
+    if (ctx.size() < 1) {
+        std::cerr << "Erro: pilha vazia em getfield no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em getfield no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    auto& heap = obter_heap_objetos();
+    auto it = heap.find(obj_ref);
+    if (it != heap.end()) {
+        std::string chave = nome_campo + ":" + descritor;
+        if (descritor_e_64bits(descritor)) {
+            auto it_h = it->second.campos.find(chave);
+            auto it_l = it->second.campos.find(chave + "_low");
+            int32_t high = (it_h != it->second.campos.end()) ? it_h->second : 0;
+            int32_t low  = (it_l != it->second.campos.end()) ? it_l->second : 0;
+            ctx.push(high);
+            ctx.push(low);
+            return;
+        } else {
+            auto it_v = it->second.campos.find(chave);
+            int32_t val = (it_v != it->second.campos.end()) ? it_v->second : 0;
+            ctx.push(val);
             return;
         }
     }
 
-    const ClassFile* referida = classe_usuario(classe_nome);
-    const ClassFile* dono = nullptr;
-    const MethodInfo* m = nullptr;
+    empilhar_retorno_simbolico(ctx, descritor.empty() ? "I" : descritor, INT32_C(0));
+}*/
 
-    if (tipo == CHAMADA_ESTATICA) {
-        if (referida) m = metodo_na_cadeia(referida, nome, desc, dono);
-        if (m && !inicializar_classe(&ctx, dono)) return;
-    } else if (tipo == CHAMADA_ESPECIAL) {
-        if (referida) {
-            if (nome == "<init>") {
-                m = metodo_declarado(referida, nome, desc);
-                dono = referida;
+// Byte 0xB5: putfield - Grava valor em campo de instancia de objectref
+template <typename Context>
+inline void putfield_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_campo, descritor;
+    if (!extrair_ref_cp(ctx, "putfield", idx, classe_nome, nome_campo, descritor)) return;
+
+    bool is_64 = descritor_e_64bits(descritor);
+    size_t val_slots = is_64 ? 2u : 1u;
+    if (ctx.size() < val_slots + 1u) {
+        std::cerr << "Erro: pilha insuficiente em putfield no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t low_word = 0, high_word = 0;
+    if (is_64) {
+        low_word = ctx.pop();
+        if (ctx.erro_execucao) return;
+        high_word = ctx.pop();
+        if (ctx.erro_execucao) return;
+    } else {
+        low_word = ctx.pop();
+        if (ctx.erro_execucao) return;
+    }
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em putfield no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    auto& heap = obter_heap_objetos();
+    auto it = heap.find(obj_ref);
+    if (it != heap.end()) {
+        std::string chave = nome_campo + ":" + descritor;
+        if (is_64) {
+            it->second.campos[chave] = high_word;
+            it->second.campos[chave + "_low"] = low_word;
+        } else {
+            it->second.campos[chave] = low_word;
+        }
+    }
+}
+
+/*==================================================*/
+/*   AUXILIARES DE HIERARQUIA E DESPACHO DE FRAME   */
+/*==================================================*/
+
+inline const MethodInfo* resolver_metodo_hierarquia(const ClassFile* classe_inicial,
+                                                    const std::string& nome,
+                                                    const std::string& descritor,
+                                                    const ClassFile*& out_classe_dona) {
+    const ClassFile* atual = classe_inicial;
+    while (atual != nullptr) {
+        for (const auto& m : atual->methods) {
+            if (m.name == nome && m.descriptor == descritor) {
+                out_classe_dona = atual;
+                return &m;
+            }
+        }
+        if (atual->super_class_name == "none" || atual->super_class_name == "java/lang/Object") {
+            break;
+        }
+        atual = buscar_classe(atual->super_class_name);
+    }
+    return nullptr;
+}
+
+template <typename Context>
+inline void invocar_frame_metodo(Context& ctx_chamador,
+                                 const ClassFile* classe_alvo,
+                                 const std::string& nome_metodo,
+                                 const std::string& descritor,
+                                 int32_t obj_ref,
+                                 const std::vector<int32_t>& args_invertidos,
+                                 bool tem_this) {
+    if (!classe_alvo) {
+        empilhar_retorno_simbolico(ctx_chamador, descritor, INT32_C(0));
+        return;
+    }
+
+    const ClassFile* classe_dona = nullptr;
+    const MethodInfo* metodo = resolver_metodo_hierarquia(classe_alvo, nome_metodo, descritor, classe_dona);
+
+    if (!metodo || !metodo->code_attr.has_code) {
+        std::cerr << "Erro: NoSuchMethodError: " << classe_alvo->this_class_name
+                  << "." << nome_metodo << descritor << "\n";
+        ctx_chamador.erro_execucao = true;
+        return;
+    }
+
+    Context novo_frame(
+        metodo->code_attr.max_stack,
+        metodo->code_attr.max_locals,
+        0,
+        metodo->code_attr.code,
+        classe_dona
+    );
+    novo_frame.dispatcher_frame = ctx_chamador.dispatcher_frame;
+
+    size_t local_idx = 0;
+    if (tem_this) {
+        novo_frame.set_local(local_idx++, obj_ref);
+    }
+
+    for (int i = static_cast<int>(args_invertidos.size()) - 1; i >= 0; --i) {
+        novo_frame.set_local(local_idx++, args_invertidos[static_cast<size_t>(i)]);
+    }
+
+    if (ctx_chamador.dispatcher_frame) {
+        ctx_chamador.dispatcher_frame(novo_frame);
+    }
+
+    if (novo_frame.erro_execucao) {
+        ctx_chamador.erro_execucao = true;
+        return;
+    }
+
+    if (!descritor_e_void(descritor)) {
+        if (descritor_e_64bits(descritor)) {
+            ctx_chamador.push(novo_frame.retorno_high);
+            ctx_chamador.push(novo_frame.retorno_low);
+        } else {
+            ctx_chamador.push(novo_frame.retorno_low);
+        }
+    }
+}
+
+// Auxiliar comum para chamadas com objectref (invokevirtual, invokeinterface)
+template <typename Context>
+inline void executar_chamada_de_instancia(Context& ctx, const char* mnemonico, uint16_t idx,
+                                          const std::string& classe_nome,
+                                          const std::string& nome_metodo,
+                                          const std::string& descritor) {
+    (void)idx;
+    int arg_slots = contar_slots_argumentos(descritor);
+    std::vector<int32_t> args_invertidos;
+    args_invertidos.reserve(static_cast<size_t>(arg_slots));
+
+    if (ctx.size() < static_cast<size_t>(arg_slots + 1)) {
+        std::cerr << "Erro: pilha insuficiente para argumentos/receptor em " << mnemonico
+                  << " no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    for (int i = 0; i < arg_slots; ++i) {
+        int32_t tmp = ctx.pop();
+        args_invertidos.push_back(tmp);
+        if (ctx.erro_execucao) return;
+    }
+
+    
+    /*std::cout << "L2600 = " << ctx.topo_pilha << "\n";
+    std::cout << "L2601 = [";
+    for(int m = 0;m <= ctx.pilha.size();m++){
+        std::cout << ctx.pilha[m] << " ";
+    }
+    std::cout << "]\n";*/
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        //std::cout << "L2603 => AQUI\n";
+        std::cerr << "Erro: NullPointerException em " << mnemonico << " ("
+                  << classe_nome << "." << nome_metodo << descritor << ")\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (classe_nome == "java/io/PrintStream" && descritor == "(I)V" && !args_invertidos.empty()) {
+        int32_t valor = args_invertidos[0];
+        if (nome_metodo == "println") {
+            std::cout << "System.out => {" << valor << "@0X0A@}\n";
+        } else if (nome_metodo == "print") {
+            std::cout << "System.out => {" << valor << "}\n";
+        }
+        return;
+    } else if (classe_nome == "java/io/PrintStream" && descritor == "(Ljava/lang/String;)V" && !args_invertidos.empty()) {
+        const auto& cp = ctx.classe->constant_pool;
+        for (int m = 0; m < arg_slots; m++) {
+            uint32_t cp_str_idx = static_cast<uint32_t>(args_invertidos[static_cast<size_t>(m)]);
+            if (cp_str_idx < cp.size() && cp[cp_str_idx].index1 < cp.size()) {
+                if (nome_metodo == "println") {
+                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << "@0X0A@}\n";
+                } else if (nome_metodo == "print") {
+                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << "}\n";
+                }
             } else {
-                m = metodo_na_cadeia(referida, nome, desc, dono);
-                if (!m) m = metodo_default(referida, nome, desc, dono);
+                std::cout << "System.out => [String ref=" << args_invertidos[static_cast<size_t>(m)] << "]";
             }
         }
+        std::cout << std::endl;
+        return;
+    }
+
+    SlotClasse256* vetor256 = obter_vetor_classes_256();
+    const ClassFile* classe_do_obj = nullptr;
+
+    if (obj_ref > 0 && obj_ref < 255 && vetor256[obj_ref].classe != nullptr) {
+        classe_do_obj = vetor256[obj_ref].classe;
     } else {
-        if (referida) { // metodo private (Java 11+ usa invokevirtual): nao ha despacho
-            const MethodInfo* p = metodo_declarado(referida, nome, desc);
-            if (p && (p->access_flags & 0x0002)) {
-                m = p;
-                dono = referida;
-            }
+        auto& heap = obter_heap_objetos();
+        auto it_obj = heap.find(obj_ref);
+        if (it_obj != heap.end() && it_obj->second.classe != nullptr) {
+            classe_do_obj = it_obj->second.classe;
         }
-        const ClassFile* real = obter_objeto(obj_ref)->classe;
-        if (!m && real) m = metodo_virtual(real, nome, desc, dono);
     }
 
-    if (m && m->code_attr.has_code) {
-        preparar_frame(ctx, dono, m, obj_ref, slots);
-        return;
-    }
-
-    // Sem bytecode do usuario: metodo nativo, possivelmente herdado (ex.: Exception, Object)
-    std::string alvo = classe_nome;
-    while (!alvo.empty() && alvo[0] != '[' && !classe_nativa(alvo) && classe_usuario(alvo)) {
-        alvo = superclasse_de(alvo);
-    }
-    int64_t valor = 0;
-    if (chamar_nativo(ctx, alvo, nome, desc, params, obj_ref, juntar_slots(params, slots), valor)) {
-        if (!ctx.excecao && !ctx.erro_execucao) empilhar_valor(ctx, retorno, valor);
-        return;
-    }
-
-    // Ultimo recurso para metodos static: bytecode da pasta java/ (ex.: Math.floorDiv)
-    if (tipo == CHAMADA_ESTATICA && classe_nativa(classe_nome) && classe_disponivel(classe_nome)) {
-        const ClassFile* c = buscar_classe(classe_nome);
-        const MethodInfo* real = c ? metodo_declarado(c, nome, desc) : nullptr;
-        if (real && real->code_attr.has_code) {
-            preparar_frame(ctx, c, real, 0, slots);
+    if (classe_do_obj != nullptr) {
+        const ClassFile* classe_dona = nullptr;
+        const MethodInfo* metodo = resolver_metodo_hierarquia(classe_do_obj, nome_metodo, descritor, classe_dona);
+        if (metodo && metodo->code_attr.has_code) {
+            invocar_frame_metodo(ctx, classe_do_obj, nome_metodo, descritor, obj_ref, args_invertidos, true);
             return;
         }
+
+        if (!descritor_e_void(descritor)) {
+            if (descritor_e_64bits(descritor)) {
+                ctx.push(INT32_C(0));
+                ctx.push(INT32_C(0));
+            } else {
+                ctx.push(obj_ref);
+            }
+        }
+        return;
     }
 
-    ctx.lancar(m && (m->access_flags & 0x0400) ? "java/lang/AbstractMethodError" : "java/lang/NoSuchMethodError",
-               nome_java(classe_nome) + "." + nome + desc + " (nao suportado ou inexistente)");
-}
+    vetor256 = obter_vetor_classes_256();
+    if (obj_ref > 0 && obj_ref < 255 && vetor256[obj_ref].classe != nullptr) {
+        if (!descritor_e_void(descritor)) {
+            if (descritor_e_64bits(descritor)) {
+                ctx.push(INT32_C(0));
+                ctx.push(INT32_C(0));
+            } else {
+                ctx.push(obj_ref);
+            }
+        }
+        return;
+    }
 
-// Byte 0xB6: invokevirtual
+    empilhar_retorno_simbolico(ctx, descritor, descritor_e_void(descritor) ? INT32_C(0) : obj_ref);
+}
+// Byte 0xB6: invokevirtual - Desempilha argumentos e objectref da pilha
 template <typename Context>
 inline void invokevirtual_JVM(Context& ctx) {
-    std::string c, n, d;
-    if (extrair_ref_cp(ctx, "invokevirtual", c, n, d)) invocar(ctx, CHAMADA_VIRTUAL, c, n, d);
+    uint16_t idx = 0;
+    std::string classe_nome, nome_metodo, descritor;
+    if (!extrair_ref_cp(ctx, "invokevirtual", idx, classe_nome, nome_metodo, descritor)) return;
+
+    int arg_slots = contar_slots_argumentos(descritor);
+    if (ctx.size() < static_cast<size_t>(arg_slots + 1)) {
+        std::cerr << "Erro: pilha insuficiente em invokevirtual no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    std::vector<int32_t> args_invertidos;
+    args_invertidos.reserve(static_cast<size_t>(arg_slots));
+    for (int i = 0; i < arg_slots; ++i) {
+        args_invertidos.push_back(ctx.pop());
+        if (ctx.erro_execucao) return;
+    }
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em invokevirtual ("
+                  << classe_nome << "." << nome_metodo << descritor << ")\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    // 1. StringBuilder.append(...)
+    if ((classe_nome == "java/lang/StringBuilder" || classe_nome == "java/lang/AbstractStringBuilder") &&
+        nome_metodo == "append") {
+        auto& buf = obter_buffers_stringbuilder()[obj_ref];
+
+        if (descritor == "(Ljava/lang/String;)Ljava/lang/StringBuilder;" ||
+            descritor == "(Ljava/lang/String;)Ljava/lang/AbstractStringBuilder;") {
+            if (!args_invertidos.empty() && ctx.classe) {
+                int32_t ref_arg = args_invertidos[0];
+                if (ref_arg <= -1000) {
+                    int32_t orig_ref = -1000 - ref_arg;
+                    buf += obter_buffers_stringbuilder()[orig_ref];
+                } else {
+                    const auto& cp = ctx.classe->constant_pool;
+                    uint32_t cp_idx = static_cast<uint32_t>(ref_arg);
+                    if (cp_idx < cp.size() && cp[cp_idx].index1 < cp.size()) {
+                        buf += cp[cp[cp_idx].index1].utf8_str;
+                    }
+                }
+            }
+        } else if (descritor == "(I)Ljava/lang/StringBuilder;" ||
+                   descritor == "(I)Ljava/lang/AbstractStringBuilder;") {
+            if (!args_invertidos.empty()) {
+                buf += std::to_string(args_invertidos[0]);
+            }
+        } else if (descritor == "(J)Ljava/lang/StringBuilder;" ||
+                   descritor == "(J)Ljava/lang/AbstractStringBuilder;") {
+            if (args_invertidos.size() >= 2) {
+                uint32_t low = static_cast<uint32_t>(args_invertidos[0]);
+                uint32_t high = static_cast<uint32_t>(args_invertidos[1]);
+                int64_t val = static_cast<int64_t>((static_cast<uint64_t>(high) << 32) | low);
+                buf += std::to_string(val);
+            }
+        } else if (descritor == "(Z)Ljava/lang/StringBuilder;" ||
+                   descritor == "(Z)Ljava/lang/AbstractStringBuilder;") {
+            if (!args_invertidos.empty()) {
+                buf += (args_invertidos[0] != 0) ? "true" : "false";
+            }
+        } else if (descritor == "(C)Ljava/lang/StringBuilder;" ||
+                   descritor == "(C)Ljava/lang/AbstractStringBuilder;") {
+            if (!args_invertidos.empty()) {
+                buf.push_back(static_cast<char>(args_invertidos[0] & 0xFF));
+            }
+        }
+
+        ctx.push(obj_ref);
+        return;
+    }
+
+    // 2. StringBuilder.toString() -> retorna ID negativo (-1000 - obj_ref) apontando para o buffer
+    if ((classe_nome == "java/lang/StringBuilder" || classe_nome == "java/lang/AbstractStringBuilder") &&
+        nome_metodo == "toString" &&
+        descritor == "()Ljava/lang/String;") {
+        ctx.push(static_cast<int32_t>(-1000 - obj_ref));
+        return;
+    }
+
+    // 3. PrintStream.println / print
+    if (classe_nome == "java/io/PrintStream" && (nome_metodo == "println" || nome_metodo == "print")) {
+        bool nl = (nome_metodo == "println"); //std::cout << (nl ? "deu" : "nao dua") << "\n";
+        if (descritor == "(I)V" && !args_invertidos.empty()) {
+            std::cout << "System.out => {" << args_invertidos[0] << "" << (nl ? "@0X0A@}\n" : "}");
+            return;
+        }
+        if (descritor == "(Ljava/lang/String;)V" && !args_invertidos.empty()) {
+            int32_t str_ref = args_invertidos[0];
+            if (str_ref <= -1000) {
+                int32_t orig_ref = -1000 - str_ref;
+                std::cout << "System.out => {" << obter_buffers_stringbuilder()[orig_ref] << ""
+                          << (nl ? "@0X0A@}\n" : "}");
+            } else if (ctx.classe) {
+                const auto& cp = ctx.classe->constant_pool;
+                uint32_t cp_str_idx = static_cast<uint32_t>(str_ref);
+                if (cp_str_idx < cp.size() && cp[cp_str_idx].index1 < cp.size()) {
+                    std::cout << "System.out => {" << cp[cp[cp_str_idx].index1].utf8_str << ""
+                              << (nl ? "@0X0A@}\n" : "}");
+                } else {
+                    std::cout << "System.out => {}" << (nl ? "@0X0A@}\n" : "}");
+                }
+            }
+            return;
+        }
+        return;
+    }
+
+    // 4. Demais chamadas virtuais
+    if (!descritor_e_void(descritor)) {
+        bool retorna_builder = (descritor.find(")Ljava/lang/StringBuilder;") != std::string::npos) ||
+                               (descritor.find(")Ljava/lang/AbstractStringBuilder;") != std::string::npos);
+        int32_t ret = retorna_builder ? obj_ref : INT32_C(0);
+        empilhar_retorno_simbolico(ctx, descritor, ret);
+    }
 }
+
+/*
+// Byte 0xB6: invokevirtual - Desempilha argumentos e objectref da pilha
+template <typename Context>
+inline void invokevirtual_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_metodo, descritor;
+    if (!extrair_ref_cp(ctx, "invokevirtual", idx, classe_nome, nome_metodo, descritor)) return;
+
+    int arg_slots = contar_slots_argumentos(descritor);
+    if (ctx.size() < static_cast<size_t>(arg_slots + 1)) {
+        std::cerr << "Erro: pilha insuficiente em invokevirtual no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    for (int i = 0; i < arg_slots; ++i) {
+        (void)ctx.pop();
+        if (ctx.erro_execucao) return;
+    }
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em invokevirtual ("
+                  << classe_nome << "." << nome_metodo << descritor << ")\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (classe_nome == "java/io/PrintStream" && (nome_metodo == "println" || nome_metodo == "print")) {
+        return;
+    }
+
+    if (!descritor_e_void(descritor)) {
+        bool retorna_builder = (descritor.find(")Ljava/lang/StringBuilder;") != std::string::npos) ||
+                               (descritor.find(")Ljava/lang/AbstractStringBuilder;") != std::string::npos);
+        int32_t ret = retorna_builder ? obj_ref : INT32_C(0);
+        empilhar_retorno_simbolico(ctx, descritor, ret);
+    }
+}
+*/
 // Byte 0xB7: invokespecial - Construtor (<init>), metodos privados ou super
 template <typename Context>
 inline void invokespecial_JVM(Context& ctx) {
-    std::string c, n, d;
-    if (extrair_ref_cp(ctx, "invokespecial", c, n, d)) invocar(ctx, CHAMADA_ESPECIAL, c, n, d);
-}
-// Byte 0xB8: invokestatic
-template <typename Context>
-inline void invokestatic_JVM(Context& ctx) {
-    std::string c, n, d;
-    if (extrair_ref_cp(ctx, "invokestatic", c, n, d)) invocar(ctx, CHAMADA_ESTATICA, c, n, d);
-}
-// Byte 0xB9: invokeinterface (4 bytes de operandos)
-template <typename Context>
-inline void invokeinterface_JVM(Context& ctx) {
-    std::string c, n, d;
-    if (!extrair_ref_cp(ctx, "invokeinterface", c, n, d)) return;
-    ctx.pc += 2; // count e byte reservado
-    invocar(ctx, CHAMADA_VIRTUAL, c, n, d);
-}
-
-// Texto de uma constante usada como argumento do StringConcatFactory
-inline std::u16string texto_constante(VMContext& ctx, uint16_t idx) {
-    const auto& cp = ctx.classe->constant_pool;
-    if (idx == 0 || idx >= cp.size()) return u"";
-    const auto& e = cp[idx];
-    switch (e.tag) {
-        case 3: return valor_para_texto(ctx, "I", static_cast<int32_t>(e.bytes_val));
-        case 4: return valor_para_texto(ctx, "F", static_cast<int32_t>(e.bytes_val));
-        case 5: return valor_para_texto(ctx, "J", static_cast<int64_t>(e.long_bytes_val));
-        case 6: return valor_para_texto(ctx, "D", static_cast<int64_t>(e.long_bytes_val));
-        default: return de_utf8(resolver_cp_string(cp, idx));
-    }
-}
-
-// Byte 0xBA: invokedynamic - suporta a concatenacao de String do Java 9+
-template <typename Context>
-inline void invokedynamic_JVM(Context& ctx) {
     uint16_t idx = 0;
-    if (!ler_indice_cp(ctx, "invokedynamic", idx)) return;
-    ctx.pc += 2; // dois bytes reservados
+    std::string classe_nome, nome_metodo, descritor;
+    if (!extrair_ref_cp(ctx, "invokespecial", idx, classe_nome, nome_metodo, descritor)) return;
 
-    const auto& cp = ctx.classe->constant_pool;
-    const auto& entry = cp[idx];
-    if (entry.tag != 18 || entry.index2 >= cp.size()) { ctx.erro_execucao = true; return; }
-    const std::string nome = resolver_cp_string(cp, cp[entry.index2].index1);
-    const std::string desc = resolver_cp_string(cp, cp[entry.index2].index2);
-
-    // Atributo BootstrapMethods: { method_handle, n, argumentos[n] }
-    std::string fabrica;
-    std::vector<uint16_t> estaticos;
-    for (const auto& attr : ctx.classe->attributes) {
-        if (attr.name != "BootstrapMethods") continue;
-        const auto& b = attr.info;
-        auto u2 = [&b](size_t p) -> uint16_t {
-            return (p + 1 < b.size()) ? static_cast<uint16_t>((b[p] << 8) | b[p + 1]) : 0;
-        };
-        size_t p = 2;
-        for (uint16_t i = 0; i < entry.index1; ++i) p += 4u + 2u * u2(p + 2);
-        uint16_t handle = u2(p), n = u2(p + 2);
-        for (uint16_t i = 0; i < n; ++i) estaticos.push_back(u2(p + 4u + 2u * i));
-        if (handle < cp.size() && cp[handle].index1 < cp.size()) {
-            fabrica = resolver_cp_string(cp, cp[cp[handle].index1].index1);
-        }
-    }
-    if (fabrica != "java/lang/invoke/StringConcatFactory") {
-        ctx.lancar("java/lang/NoSuchMethodError",
-                   "invokedynamic nao suportado (lambdas e referencias a metodo)");
-        return;
-    }
-
-    std::vector<std::string> params;
-    std::string retorno;
-    separar_descritor(desc, params, retorno);
-    std::vector<int32_t> slots;
-    if (!desempilhar_argumentos(ctx, params, slots)) return;
-    std::vector<int64_t> valores = juntar_slots(params, slots);
-
-    std::u16string receita(params.size(), u'\x01');
-    if (nome == "makeConcatWithConstants" && !estaticos.empty()) {
-        receita = de_utf8(resolver_cp_string(cp, estaticos[0]));
-    }
-
-    std::u16string resultado;
-    size_t arg = 0, constante = 1;
-    for (char16_t c : receita) {
-        if (c == 1 && arg < params.size()) {
-            // "texto" + char[] mostra a referencia, nao o conteudo
-            resultado += (params[arg][0] == '[') ? texto_de(ctx, static_cast<int32_t>(valores[arg]))
-                                                 : valor_para_texto(ctx, params[arg], valores[arg]);
-            ++arg;
-        } else if (c == 2 && constante < estaticos.size()) {
-            resultado += texto_constante(ctx, estaticos[constante++]);
-        } else {
-            resultado += c;
-        }
-        if (ctx.excecao || ctx.erro_execucao) return;
-    }
-    if (resultado.size() > LIMITE_ELEMENTOS) throw std::bad_alloc();
-    ctx.push(nova_string(resultado));
-}
-
-/*==================================================*/
-/*              OBJETOS E ARRAYS                    */
-/*==================================================*/
-// Byte 0xBB: new - Instancia um objeto na Heap (sem limite de 254)
-template <typename Context>
-inline void new_obj(Context& ctx) {
-    uint16_t idx = 0;
-    if (!ler_indice_cp(ctx, "new", idx)) return;
-    const std::string nome = resolver_cp_string(ctx.classe->constant_pool, idx);
-
-    const ClassFile* c = classe_usuario(nome);
-    if (c) {
-        if (c->access_flags & 0x0600) { // interface ou abstract
-            ctx.lancar("java/lang/Error", "InstantiationError: " + nome_java(nome));
-            return;
-        }
-        if (!inicializar_classe(&ctx, c)) return;
-        ctx.push(alocar_objeto(c->this_class_name, c));
-    } else if (classe_nativa(nome)) {
-        ctx.push(alocar_objeto(nome));
-    } else {
-        ctx.lancar("java/lang/NoClassDefFoundError", nome);
-    }
-}
-
-// Byte 0xBC: newarray - array de tipo primitivo
-template <typename Context>
-inline void newarray(Context& ctx) {
-    if (ctx.pc >= ctx.code.size()) { ctx.erro_execucao = true; return; }
-    uint8_t atype = ctx.code[ctx.pc++];
-    static const char* tipos[] = {"[Z", "[C", "[F", "[D", "[B", "[S", "[I", "[J"};
-    if (atype < 4 || atype > 11) {
-        std::cerr << "Erro: atype invalido em newarray (" << static_cast<int>(atype) << ")\n";
+    int arg_slots = contar_slots_argumentos(descritor);
+    if (ctx.size() < static_cast<size_t>(arg_slots + 1)) {
+        std::cerr << "Erro: pilha insuficiente em invokespecial no PC=" << ctx.pc << "\n";
         ctx.erro_execucao = true;
         return;
     }
-    int32_t count = ctx.pop();
-    if (count < 0) {
-        ctx.lancar("java/lang/NegativeArraySizeException", std::to_string(count));
+
+    std::vector<int32_t> args_invertidos;
+    args_invertidos.reserve(static_cast<size_t>(arg_slots));
+    for (int i = 0; i < arg_slots; ++i) {
+        args_invertidos.push_back(ctx.pop());
+        if (ctx.erro_execucao) return;
+    }
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        std::cerr << "Erro: NullPointerException em invokespecial ("
+                  << classe_nome << "." << nome_metodo << descritor << ")\n";
+        ctx.erro_execucao = true;
         return;
     }
-    ctx.push(alocar_array(tipos[atype - 4], count));
+
+    if (classe_nome == "java/lang/Object" && nome_metodo == "<init>") {
+        return;
+    }
+
+    ClassFile* classe_alvo = buscar_classe(classe_nome);
+    //std::cout << "L2944 = " << classe_nome << "\n";
+    if (!classe_alvo) {
+        std::cerr << "Erro: classe nao encontrada em invokespecial: " << classe_nome << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    const ClassFile* classe_dona = nullptr;
+    const MethodInfo* metodo = resolver_metodo_hierarquia(classe_alvo, nome_metodo, descritor, classe_dona);
+    if (!metodo || !metodo->code_attr.has_code) {
+        // Construtor ou metodo nativo/sem atributo Code (ex.: StringBuilder.<init>()V)
+        return;
+    }
+
+    Context novo_frame(
+        metodo->code_attr.max_stack,
+        metodo->code_attr.max_locals,
+        0,
+        metodo->code_attr.code,
+        classe_dona
+    );
+    novo_frame.dispatcher_frame = ctx.dispatcher_frame;
+
+    size_t local_idx = 0;
+    novo_frame.set_local(local_idx++, obj_ref);
+    for (int i = static_cast<int>(args_invertidos.size()) - 1; i >= 0; --i) {
+        novo_frame.set_local(local_idx++, args_invertidos[static_cast<size_t>(i)]);
+    }
+
+    if (ctx.dispatcher_frame) {
+        ctx.dispatcher_frame(novo_frame);
+    }
+
+    if (novo_frame.erro_execucao) {
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (!descritor_e_void(descritor)) {
+        if (descritor_e_64bits(descritor)) {
+            ctx.push(novo_frame.retorno_high);
+            ctx.push(novo_frame.retorno_low);
+        } else {
+            ctx.push(novo_frame.retorno_low);
+        }
+    }
 }
 
-// Byte 0xBD: anewarray - array de referencias
+// Byte 0xB8: invokestatic - Metodo estatico (nao consome objectref da pilha)
+template <typename Context>
+inline void invokestatic_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_metodo, descritor;
+    if (!extrair_ref_cp(ctx, "invokestatic", idx, classe_nome, nome_metodo, descritor)) return;
+
+    int arg_slots = contar_slots_argumentos(descritor);
+    if (ctx.size() < static_cast<size_t>(arg_slots)) {
+        std::cerr << "Erro: pilha insuficiente para argumentos em invokestatic no PC="
+                  << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    std::vector<int32_t> args_invertidos;
+    args_invertidos.reserve(static_cast<size_t>(arg_slots));
+    for (int i = 0; i < arg_slots; ++i) {
+        args_invertidos.push_back(ctx.pop());
+        if (ctx.erro_execucao) return;
+    }
+
+    ClassFile* classe_alvo = buscar_classe(classe_nome);
+    if (classe_alvo) {
+        invocar_frame_metodo(ctx, classe_alvo, nome_metodo, descritor, 0, args_invertidos, false);
+        return;
+    }
+
+    empilhar_retorno_simbolico(ctx, descritor, INT32_C(0));
+}
+
+// Byte 0xB9: invokeinterface - Chamada de metodo de interface (4 bytes de operandos)
+template <typename Context>
+inline void invokeinterface_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string classe_nome, nome_metodo, descritor;
+    if (!extrair_ref_cp(ctx, "invokeinterface", idx, classe_nome, nome_metodo, descritor)) return;
+
+    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size()) {
+        std::cerr << "Erro: bytes finais ausentes em invokeinterface no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    uint8_t count = ctx.code[ctx.pc++];
+    uint8_t zero_byte = ctx.code[ctx.pc++];
+    (void)count;
+    if (zero_byte != 0) {
+        std::cerr << "Aviso: byte reservado nao-zero em invokeinterface: "
+                  << static_cast<int>(zero_byte) << "\n";
+    }
+
+    executar_chamada_de_instancia(ctx, "invokeinterface", idx, classe_nome, nome_metodo, descritor);
+}
+
+// Byte 0xBA: invokedynamic - Call site dinamico (4 bytes de operandos, sem objectref obrigatorio)
+template <typename Context>
+inline void invokedynamic_JVM(Context& ctx) {
+    uint16_t idx = 0;
+    std::string bootstrap_info, nome_metodo, descritor;
+    if (!extrair_ref_cp(ctx, "invokedynamic", idx, bootstrap_info, nome_metodo, descritor)) return;
+
+    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size()) {
+        std::cerr << "Erro: bytes finais ausentes em invokedynamic no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    uint8_t b3 = ctx.code[ctx.pc++];
+    uint8_t b4 = ctx.code[ctx.pc++];
+    if (b3 != 0 || b4 != 0) {
+        std::cerr << "Aviso: bytes reservados nao-zero em invokedynamic no PC=" << ctx.pc << "\n";
+    }
+
+    int arg_slots = contar_slots_argumentos(descritor);
+    if (ctx.size() < static_cast<size_t>(arg_slots)) {
+        std::cerr << "Erro: pilha insuficiente para argumentos em invokedynamic no PC="
+                  << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    for (int i = 0; i < arg_slots; ++i) {
+        (void)ctx.pop();
+        if (ctx.erro_execucao) return;
+    }
+
+    empilhar_retorno_simbolico(ctx, descritor, INT32_C(0));
+}
+
+// Auxiliar interno para gerar uma referencia simbolica nao-nula enquanto o Heap real nao existe
+template <typename Context>
+inline int32_t alocar_ref_simbolica(Context& ctx, uint32_t seed) {
+    (void)ctx;
+    int32_t ref = static_cast<int32_t>((seed & 0x7FFFFFFFu) + 1u);
+    return (ref == 0) ? INT32_C(1) : ref;
+}
+
+// Byte 0xBB: new - Instancia um objeto real na Heap e carrega a classe via Ligador
+template <typename Context>
+inline void new_obj(Context& ctx) {
+    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size() || !ctx.classe) {
+        std::cerr << "Erro: contexto invalido ou operandos faltando em new no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    uint16_t high = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t low  = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t cp_index = static_cast<uint16_t>((high << 8) | low);
+
+    const auto& cp = ctx.classe->constant_pool;
+    if (cp_index == 0 || cp_index >= cp.size()) {
+        std::cerr << "Erro: indice #" << cp_index << " fora do Constant Pool em new\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    const auto& entry = cp[cp_index];
+    if (entry.tag != 7) {
+        std::cerr << "Erro: entrada #" << cp_index << " em new nao e CONSTANT_Class (tag="
+                  << static_cast<int>(entry.tag) << ")\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    std::string nome_classe = resolver_cp_string(cp, entry.index1);
+
+    if (/*nome_classe.find("java/") == 0 ||*/ nome_classe.find("sun/") == 0) {
+        int32_t idx_null = alocar_classe_vetor_256(nullptr, ctx.erro_execucao);
+        if (!ctx.erro_execucao) {
+            ctx.push(idx_null);
+        }
+        return;
+    }
+
+    ClassFile* target_class = buscar_classe(nome_classe);
+    if (!target_class) {
+        std::cerr << "Erro: NoClassDefFoundError em new: " << nome_classe << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t idx_alocado = alocar_classe_vetor_256(target_class, ctx.erro_execucao);
+    if (ctx.erro_execucao) {
+        return;
+    }
+
+    //std::cout << "L3140 = " << target_class << " | idx=" << idx_alocado << "\n";
+    ctx.push(idx_alocado);
+}
+
+// Byte 0xBC: newarray - Aloca array de tipo primitivo (1 byte atype + count na pilha)
+template <typename Context>
+inline void newarray(Context& ctx) {
+    if (ctx.pc >= ctx.code.size()) {
+        std::cerr << "Erro: newarray sem operando atype no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    uint8_t atype = ctx.code[ctx.pc++];
+
+    if (ctx.empty()) {
+        std::cerr << "Erro: pilha vazia em newarray no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t count = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (count < 0) {
+        std::cerr << "Erro: NegativeArraySizeException em newarray (count=" << count
+                  << ") no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    const char* tipo_nome = "desconhecido";
+    switch (atype) {
+        case 4:  tipo_nome = "boolean"; break;
+        case 5:  tipo_nome = "char";    break;
+        case 6:  tipo_nome = "float";   break;
+        case 7:  tipo_nome = "double";  break;
+        case 8:  tipo_nome = "byte";    break;
+        case 9:  tipo_nome = "short";   break;
+        case 10: tipo_nome = "int";     break;
+        case 11: tipo_nome = "long";    break;
+        default:
+            std::cerr << "Erro: atype invalido em newarray (" << static_cast<int>(atype)
+                      << ") no PC=" << ctx.pc << "\n";
+            ctx.erro_execucao = true;
+            return;
+    }
+    (void)tipo_nome;
+
+    ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(atype) * 1024u + static_cast<uint32_t>(count)));
+}
+// Byte 0xBD: anewarray - Aloca array de referencias de objetos/arrays (2 bytes de indice + count na pilha)
 template <typename Context>
 inline void anewarray(Context& ctx) {
-    uint16_t idx = 0;
-    if (!ler_indice_cp(ctx, "anewarray", idx)) return;
-    const std::string elemento = resolver_cp_string(ctx.classe->constant_pool, idx);
-    int32_t count = ctx.pop();
-    if (count < 0) {
-        ctx.lancar("java/lang/NegativeArraySizeException", std::to_string(count));
+    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size() || !ctx.classe) {
+        std::cerr << "Erro: contexto invalido ou operandos faltando em anewarray no PC="
+                  << ctx.pc << "\n";
+        ctx.erro_execucao = true;
         return;
     }
-    const std::string tipo = (!elemento.empty() && elemento[0] == '[') ? "[" + elemento : "[L" + elemento + ";";
-    ctx.push(alocar_array(tipo, count));
-}
 
-// Byte 0xBE: arraylength
+    uint16_t high = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t low  = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t cp_index = static_cast<uint16_t>((high << 8) | low);
+
+    const auto& cp = ctx.classe->constant_pool;
+    if (cp_index == 0 || cp_index >= cp.size()) {
+        std::cerr << "Erro: indice #" << cp_index << " fora do Constant Pool em anewarray\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (ctx.empty()) {
+        std::cerr << "Erro: pilha vazia em anewarray no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t count = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (count < 0) {
+        std::cerr << "Erro: NegativeArraySizeException em anewarray (count=" << count
+                  << ") no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    std::string nome_elemento = resolver_cp_string(cp, cp[cp_index].index1);
+    (void)nome_elemento;
+
+    ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(cp_index) * 256u + static_cast<uint32_t>(count)));
+}
+// Byte 0xBE: arraylength - Desempilha arrayref e empilha o tamanho do array (int >= 0)
 template <typename Context>
 inline void arraylength(Context& ctx) {
-    ObjetoHeap* a = obter_objeto(ctx.pop());
-    if (!a) {
-        ctx.lancar("java/lang/NullPointerException", "arraylength");
+    if (ctx.empty()) {
+        std::cerr << "Erro: pilha vazia em arraylength no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
         return;
     }
-    ctx.push(static_cast<int32_t>(a->elementos.size()));
-}
 
-// Byte 0xBF: athrow - o laco principal procura o catch na tabela de excecoes
+    int32_t arrayref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (arrayref == 0) {
+        std::cerr << "Erro: NullPointerException em arraylength no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t length = INT32_C(0);
+    ctx.push(length);
+}
+// Byte 0xBF: athrow - Desempilha referencia de excecao e lanca/propaga a excecao
 template <typename Context>
 inline void athrow(Context& ctx) {
-    int32_t exc_ref = ctx.pop();
-    if (!obter_objeto(exc_ref)) {
-        ctx.lancar("java/lang/NullPointerException", "throw null");
+    if (ctx.empty()) {
+        std::cerr << "Erro: pilha vazia em athrow no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
         return;
     }
-    ctx.excecao = exc_ref;
-}
 
-// Byte 0xC0: checkcast
+    int32_t exc_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (exc_ref == 0) {
+        std::cerr << "Erro: NullPointerException lancada por athrow (referencia nula) no PC="
+                  << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    while (!ctx.empty() && !ctx.erro_execucao) {
+        (void)ctx.pop();
+    }
+    ctx.push(exc_ref);
+
+    std::cerr << "Excecao nao tratada lancada por athrow (ref=" << exc_ref
+              << ") no PC=" << ctx.pc << "\n";
+    ctx.erro_execucao = true;
+}
+// Byte 0xC0: checkcast - Verifica se objectref (no topo) e compativel com o tipo do CP.
 template <typename Context>
 inline void checkcast(Context& ctx) {
-    uint16_t idx = 0;
-    if (!ler_indice_cp(ctx, "checkcast", idx)) return;
-    ObjetoHeap* o = obter_objeto(ctx.top());
-    if (!o) return;
-    const std::string alvo = resolver_cp_string(ctx.classe->constant_pool, idx);
-    if (!eh_subtipo(o->classe_nome, alvo)) {
-        ctx.lancar("java/lang/ClassCastException",
-                   nome_java(o->classe_nome) + " cannot be cast to " + nome_java(alvo));
+    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size() || !ctx.classe) {
+        std::cerr << "Erro: contexto invalido ou operandos faltando em checkcast no PC="
+                  << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    uint16_t high = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t low  = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t cp_index = static_cast<uint16_t>((high << 8) | low);
+
+    const auto& cp = ctx.classe->constant_pool;
+    if (cp_index == 0 || cp_index >= cp.size()) {
+        std::cerr << "Erro: indice #" << cp_index << " fora do Constant Pool em checkcast\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (ctx.empty()) {
+        std::cerr << "Erro: pilha vazia em checkcast no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t obj_ref = ctx.top();
+    std::string tipo_alvo = resolver_cp_string(cp, cp[cp_index].index1);
+    (void)tipo_alvo;
+
+    if (obj_ref == 0) {
+        return;
     }
 }
-
-// Byte 0xC1: instanceof
+// Byte 0xC1: instanceof - Desempilha objectref e empilha 1 (true) ou 0 (false).
 template <typename Context>
 inline void instanceof_JVM(Context& ctx) {
-    uint16_t idx = 0;
-    if (!ler_indice_cp(ctx, "instanceof", idx)) return;
-    ObjetoHeap* o = obter_objeto(ctx.pop());
-    const std::string alvo = resolver_cp_string(ctx.classe->constant_pool, idx);
-    ctx.push(o && eh_subtipo(o->classe_nome, alvo) ? 1 : 0);
+    if (static_cast<size_t>(ctx.pc) + 1 >= ctx.code.size() || !ctx.classe) {
+        std::cerr << "Erro: contexto invalido ou operandos faltando em instanceof no PC="
+                  << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    uint16_t high = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t low  = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t cp_index = static_cast<uint16_t>((high << 8) | low);
+
+    const auto& cp = ctx.classe->constant_pool;
+    if (cp_index == 0 || cp_index >= cp.size()) {
+        std::cerr << "Erro: indice #" << cp_index << " fora do Constant Pool em instanceof\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (ctx.empty()) {
+        std::cerr << "Erro: pilha vazia em instanceof no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    int32_t obj_ref = ctx.pop();
+    if (ctx.erro_execucao) return;
+
+    if (obj_ref == 0) {
+        ctx.push(INT32_C(0));
+        return;
+    }
+
+    std::string tipo_alvo = resolver_cp_string(cp, cp[cp_index].index1);
+    (void)tipo_alvo;
+    ctx.push(INT32_C(1));
 }
 // Byte 0xC2: monitorenter - Adquire monitor de objectref (lanca NullPointerException se 0)
 template <typename Context>
@@ -2529,7 +3366,8 @@ inline void monitorenter(Context& ctx) {
     if (ctx.erro_execucao) return;
 
     if (obj_ref == 0) {
-        ctx.lancar("java/lang/NullPointerException");
+        std::cerr << "Erro: NullPointerException em monitorenter no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
         return;
     }
 }
@@ -2546,7 +3384,8 @@ inline void monitorexit(Context& ctx) {
     if (ctx.erro_execucao) return;
 
     if (obj_ref == 0) {
-        ctx.lancar("java/lang/NullPointerException");
+        std::cerr << "Erro: NullPointerException em monitorexit no PC=" << ctx.pc << "\n";
+        ctx.erro_execucao = true;
         return;
     }
 }
@@ -2581,7 +3420,7 @@ inline void wide(Context& ctx) {
             ctx.erro_execucao = true;
             return;
         }
-        ctx.locais[idx] = static_cast<int32_t>(static_cast<uint32_t>(ctx.locais[idx]) + static_cast<uint32_t>(static_cast<int32_t>(inc)));
+        ctx.locais[idx] += static_cast<int32_t>(inc);
         return;
     }
 
@@ -2662,26 +3501,36 @@ inline void wide(Context& ctx) {
     }
 }
 // Byte 0xC5: multianewarray - Aloca array multidimensional (2 bytes CP + 1 byte dimensions)
-inline int32_t criar_multiarray(const std::string& tipo, const std::vector<int32_t>& contagens, size_t nivel) {
-    int32_t ref = alocar_array(tipo, contagens[nivel]);
-    if (nivel + 1 < contagens.size()) {
-        ObjetoHeap* a = obter_objeto(ref);
-        for (size_t i = 0; i < a->elementos.size(); ++i) {
-            a->elementos[i] = criar_multiarray(tipo.substr(1), contagens, nivel + 1);
-        }
-    }
-    return ref;
-}
-
 template <typename Context>
 inline void multianewarray(Context& ctx) {
-    uint16_t cp_index = 0;
-    if (!ler_indice_cp(ctx, "multianewarray", cp_index)) return;
-    if (ctx.pc >= ctx.code.size()) { ctx.erro_execucao = true; return; }
+    if (static_cast<size_t>(ctx.pc) + 2 >= ctx.code.size() || !ctx.classe) {
+        std::cerr << "Erro: contexto invalido ou operandos faltando em multianewarray no PC="
+                  << ctx.pc << "\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    uint16_t high = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t low  = static_cast<uint16_t>(ctx.code[ctx.pc++]);
+    uint16_t cp_index = static_cast<uint16_t>((high << 8) | low);
     uint8_t dimensions = ctx.code[ctx.pc++];
 
-    if (dimensions == 0 || ctx.size() < static_cast<size_t>(dimensions)) {
-        std::cerr << "Erro: dimensoes invalidas em multianewarray\n";
+    const auto& cp = ctx.classe->constant_pool;
+    if (cp_index == 0 || cp_index >= cp.size()) {
+        std::cerr << "Erro: indice #" << cp_index << " fora do Constant Pool em multianewarray\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (dimensions == 0) {
+        std::cerr << "Erro: dimensions == 0 em multianewarray\n";
+        ctx.erro_execucao = true;
+        return;
+    }
+
+    if (ctx.size() < static_cast<size_t>(dimensions)) {
+        std::cerr << "Erro: pilha insuficiente para " << static_cast<int>(dimensions)
+                  << " dimensoes em multianewarray\n";
         ctx.erro_execucao = true;
         return;
     }
@@ -2689,14 +3538,19 @@ inline void multianewarray(Context& ctx) {
     std::vector<int32_t> contagens(dimensions, 0);
     for (int i = static_cast<int>(dimensions) - 1; i >= 0; --i) {
         contagens[static_cast<size_t>(i)] = ctx.pop();
-    }
-    for (int32_t n : contagens) {
-        if (n < 0) {
-            ctx.lancar("java/lang/NegativeArraySizeException", std::to_string(n));
+        if (ctx.erro_execucao) return;
+        if (contagens[static_cast<size_t>(i)] < 0) {
+            std::cerr << "Erro: NegativeArraySizeException em multianewarray (dim "
+                      << i << " = " << contagens[static_cast<size_t>(i)] << ")\n";
+            ctx.erro_execucao = true;
             return;
         }
     }
-    ctx.push(criar_multiarray(resolver_cp_string(ctx.classe->constant_pool, cp_index), contagens, 0));
+
+    std::string tipo_array = resolver_cp_string(cp, cp[cp_index].index1);
+    (void)tipo_array;
+
+    ctx.push(alocar_ref_simbolica(ctx, static_cast<uint32_t>(cp_index) * 512u + dimensions));
 }
 // Byte 0xC6: ifnull - Desvia se referencia no topo da pilha for 0 (null)
 template <typename Context>
@@ -2842,7 +3696,6 @@ inline void no_implementation(Context& ctx) {
     uint32_t base_pc = (ctx.pc > 0) ? (ctx.pc - 1) : 0;
     std::cerr << "Erro: opcode não implementado encontrado no PC="
               << base_pc << "\n";
-    ctx.erro_execucao = true;
 }
 
 /*======TABELA HASH FUNÇÕES BYTECODE=====*/

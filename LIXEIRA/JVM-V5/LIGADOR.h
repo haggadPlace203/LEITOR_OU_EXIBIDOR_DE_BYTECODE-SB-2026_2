@@ -32,12 +32,6 @@ inline ConfiguracaoCaminhoJVM& obter_config_caminho() {
     return cfg;
 }
 
-// --limpo: mostra somente a saida do programa Java (sem rastreio nem constant pool)
-inline bool& saida_limpa() {
-    static bool limpa = false;
-    return limpa;
-}
-
 // Method Area / HEAP de classes fixas na memoria
 inline std::unordered_map<std::string, std::unique_ptr<ClassFile>>& obter_heap_classes() {
     static std::unordered_map<std::string, std::unique_ptr<ClassFile>> HEAP;
@@ -180,38 +174,48 @@ inline std::string normalizar_nome_cp(const std::string& nome_cp) {
     return s;
 }
 
-// Monta o caminho fisico final: diretorio raiz fixado + nome completo do Constant Pool.
+// Monta o caminho fisico final combinando o diretorio fixado com o nome do Constant Pool.
+// Evita duplicar prefixos caso ambos contenham o mesmo segmento final (ex.: dir "JAVA/CPX/" e cp "JAVA/CPX/Carro").
 inline std::string resolver_caminho_arquivo_cp(const std::string& nome_cp) {
     const auto& cfg = obter_config_caminho();
     std::string nome_limpo = normalizar_nome_cp(nome_cp);
     std::string dir = cfg.definido ? cfg.diretorio_base : std::string("");
-    return dir + nome_limpo + ".class";
-}
 
-// Nomes alternativos (ex.: "Main" e "pacote/Main") para a mesma classe ja carregada
-inline std::unordered_map<std::string, ClassFile*>& obter_apelidos_classes() {
-    static std::unordered_map<std::string, ClassFile*> apelidos;
-    return apelidos;
-}
-
-inline bool classe_disponivel(const std::string& nome_cp) {
-    std::string chave = normalizar_nome_cp(nome_cp);
-    return obter_heap_classes().count(chave) || obter_apelidos_classes().count(chave) ||
-           arquivo_existe(resolver_caminho_arquivo_cp(chave));
-}
-
-// Depois de carregar a classe inicial, sobe o diretorio base ate a raiz dos pacotes
-// (ex.: dir "x/pacote/sub/" e classe "pacote/sub/Main" -> raiz "x/")
-inline void ajustar_raiz_pacotes(const ClassFile* inicial) {
-    auto& cfg = obter_config_caminho();
-    std::string nome = inicial->this_class_name;
-    size_t barra = nome.find_last_of('/');
-    if (barra == std::string::npos) return;
-    std::string pacote = nome.substr(0, barra + 1);
-    std::string& dir = cfg.diretorio_base;
-    if (dir.size() >= pacote.size() && dir.compare(dir.size() - pacote.size(), pacote.size(), pacote) == 0) {
-        dir.erase(dir.size() - pacote.size());
+    if (dir.empty()) {
+        std::string direto = nome_limpo + ".class";
+        if (arquivo_existe(direto)) {
+            return direto;
+        }
+        std::string atalho = garantir_barra_final(cfg.atalho_projeto) + nome_limpo + ".class";
+        if (arquivo_existe(atalho)) {
+            return atalho;
+        }
+        return direto;
     }
+
+    // Se nome_limpo ja comeca com o diretorio fixado, evita duplicar
+    if (nome_limpo.find(dir) == 0) {
+        return nome_limpo + ".class";
+    }
+
+    // Verifica se o ultimo segmento do diretorio coincide com o inicio de nome_limpo
+    std::string dir_sem_barra = dir;
+    if (!dir_sem_barra.empty() && dir_sem_barra.back() == '/') {
+        dir_sem_barra.pop_back();
+    }
+    size_t pos_barra = dir_sem_barra.find_last_of('/');
+    std::string ultimo_seg = (pos_barra == std::string::npos)
+                               ? dir_sem_barra
+                               : dir_sem_barra.substr(pos_barra + 1);
+
+    if (!ultimo_seg.empty() && nome_limpo.find(ultimo_seg + "/") == 0) {
+        std::string pai_dir = (pos_barra == std::string::npos)
+                                  ? std::string("")
+                                  : dir_sem_barra.substr(0, pos_barra + 1);
+        return pai_dir + nome_limpo + ".class";
+    }
+
+    return dir + nome_limpo + ".class";
 }
 
 // Busca a classe na HEAP pelo nome do Constant Pool; se nao existir, carrega do diretorio fixado.
@@ -225,8 +229,8 @@ inline ClassFile* buscar_classe(const std::string& nome_cp_bruto) {
         return nullptr;
     }
 
-    // Ignora classes internas do Java (rt.jar)
-    if (chave.find("sun/") == 0) {
+    // Ignora classes nativas do Java (rt.jar)
+    if (/*chave.find("java/") == 0 || */chave.find("sun/") == 0) {
         return nullptr;
     }
 
@@ -238,14 +242,9 @@ inline ClassFile* buscar_classe(const std::string& nome_cp_bruto) {
         return it->second.get();
     }
 
-    auto apelido = obter_apelidos_classes().find(chave);
-    if (apelido != obter_apelidos_classes().end()) {
-        return apelido->second;
-    }
-
     // 2. Carrega do disco usando o diretorio fixo + nome do Constant Pool
     
-    if (!saida_limpa()) std::cout << "LOADERING" << "\n";
+    std::cout << "LOADERING" << "\n";
 
     std::string caminho_arquivo = resolver_caminho_arquivo_cp(chave);
     ClassFile classe = carregar_classe(caminho_arquivo);
@@ -253,7 +252,7 @@ inline ClassFile* buscar_classe(const std::string& nome_cp_bruto) {
         std::cerr << "Erro: Nao foi possivel carregar a classe '" << chave
                   << "' a partir de '" << caminho_arquivo << "'\n";
         return nullptr;
-    } else if (!saida_limpa()) {
+    }else{
         std::cout << "LOADED" << "\n";
         exibir_info_classe(&classe);
         std::cout << "\n";
@@ -265,8 +264,9 @@ inline ClassFile* buscar_classe(const std::string& nome_cp_bruto) {
     ClassFile* ponteiro_retorno = ptr.get();
 
     HEAP[chave] = std::move(ptr);
-    if (!nome_oficial.empty() && nome_oficial != chave) {
-        obter_apelidos_classes()[nome_oficial] = ponteiro_retorno;
+    if (!nome_oficial.empty() && nome_oficial != chave && HEAP.find(nome_oficial) == HEAP.end()) {
+        // Mantem referencia compartilhada via ponteiro bruto ja alocado na HEAP
+        // (HEAP guarda unique_ptr na chave principal; ponteiro_retorno permanece valido)
     }
 
     return ponteiro_retorno;
